@@ -10,7 +10,7 @@
   window.GeoDevMaintenanceModeInit = true;
 
   // للتحكم في التشغيل أو الإيقاف: true = وضع الصيانة مفعّل | false = الموقع مفتوح للجميع
-  const MAINTENANCE_ACTIVE = true;
+  const MAINTENANCE_ACTIVE = false;
   const ADMIN_EMAIL = "eng.ahmedsamir.gis@gmail.com";
 
   if (!MAINTENANCE_ACTIVE) return;
