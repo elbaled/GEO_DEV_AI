@@ -2197,8 +2197,9 @@ const _al=adminLoad;adminLoad=function(){_al();listCodes()};
   <script src="geodev-code-studio.js?v=1"></script>
 <script src="geodev-cert-verify.js?v=1"></script>
 <script src="geodev-pipe-calculator.js?v=3"></script>
-<script src="geodev-ai-excel.js?v=11"></script>
+<script src="geodev-ai-excel.js?v=12"></script>
   <script src="geodev-excel-volumes-takeoff.js?v=1"></script>
+<script src="geodev-excel-satellite-preview.js?v=1"></script>
 
   <script src="geodev-android-webview-bridge.js?v=1"></script>
 
@@ -2931,9 +2932,64 @@ window.trvCalc = function () {
 
 
 /* أحزمة مصر + تصدير الرفع المساحي */
-const ce=$('etm');if(ce)ce.insertAdjacentHTML('afterend','<div style="color:var(--am);margin-top:6px">Blue Belt (EPSG:22991)</div><div id="etb"></div><div style="color:var(--am);margin-top:6px">Purple Belt (EPSG:22993)</div><div id="etp"></div>');
-W('conv',o=>{o();const la=parseFloat($('lat').value),ln=parseFloat($('lng').value);if(isNaN(la)||isNaN(ln))return;[['etb','EPSG:22991'],['etp','EPSG:22993']].forEach(([i,c])=>{try{const[e,n]=proj4('WGS84',c,[ln,la]);$(i).innerHTML=`E: ${e.toFixed(3)}<br>N: ${n.toFixed(3)}`}catch(x){$(i).textContent='خطأ'}})});
-const sp=document.querySelector('#modal-map .tool-body .row .row');if(sp)sp.insertAdjacentHTML('beforeend','<button class="g" onclick="exportKML()">KML</button><button class="g" onclick="exportCSV()">CSV</button><button class="g" onclick="exportDXF()">DXF</button>');
+proj4.defs('EPSG:20437', '+proj=utm +zone=37 +ellps=intl +towgs84=-143,-236,7,0,0,0,0 +units=m +no_defs');
+proj4.defs('EPSG:20438', '+proj=utm +zone=38 +ellps=intl +towgs84=-143,-236,7,0,0,0,0 +units=m +no_defs');
+proj4.defs('EPSG:20439', '+proj=utm +zone=39 +ellps=intl +towgs84=-143,-236,7,0,0,0,0 +units=m +no_defs');
+
+const ce = $('etm');
+if (ce) {
+  ce.insertAdjacentHTML(
+    'afterend',
+    '<div style="color:var(--am);margin-top:6px">Blue Belt (EPSG:22991)</div><div id="etb"></div>' +
+    '<div style="color:var(--am);margin-top:6px">Purple Belt (EPSG:22993)</div><div id="etp"></div>' +
+    '<hr style="border:0;border-top:1px solid var(--ln);margin:8px 0">' +
+    '<div style="color:#34d399;font-weight:bold">نطاقات المملكة العربية السعودية (WGS84 / UTM)</div>' +
+    '<div style="color:var(--bl);margin-top:4px">UTM Zone 37N (جدة / مكة / المدينة / تبوك)</div><div id="ksa37"></div>' +
+    '<div style="color:var(--bl);margin-top:4px">UTM Zone 38N (الرياض / القصيم / حائل)</div><div id="ksa38"></div>' +
+    '<div style="color:var(--bl);margin-top:4px">UTM Zone 39N (الدمام / الخبر / الأحساء)</div><div id="ksa39"></div>' +
+    '<div style="color:#fbbf24;margin-top:6px">مرجع عين العبد السعودي (Ain el Abd / UTM 37N - 38N - 39N)</div><div id="ksaAin"></div>'
+  );
+}
+
+W('conv', o => {
+  o();
+  const la = parseFloat($('lat').value), ln = parseFloat($('lng').value);
+  if (isNaN(la) || isNaN(ln)) return;
+
+  [['etb', 'EPSG:22991'], ['etp', 'EPSG:22993']].forEach(([i, c]) => {
+    try {
+      const [e, n] = proj4('WGS84', c, [ln, la]);
+      $(i).innerHTML = `E: ${e.toFixed(3)}<br>N: ${n.toFixed(3)}`;
+    } catch (x) {
+      $(i).textContent = 'خطأ';
+    }
+  });
+
+  [37, 38, 39].forEach(z => {
+    const el = $('ksa' + z);
+    if (!el) return;
+    try {
+      const pStr = `+proj=utm +zone=${z} +datum=WGS84 +units=m +no_defs`;
+      const [e, n] = proj4('WGS84', pStr, [ln, la]);
+      el.innerHTML = `E: ${e.toFixed(3)} | N: ${n.toFixed(3)}`;
+    } catch (_) {
+      el.textContent = 'خطأ';
+    }
+  });
+
+  const ainEl = $('ksaAin');
+  if (ainEl) {
+    try {
+      const autoZ = Math.min(39, Math.max(37, Math.floor((ln + 180) / 6) + 1));
+      const [ae, an] = proj4('WGS84', `EPSG:204${autoZ}`, [ln, la]);
+      ainEl.innerHTML = `Zone ${autoZ}N → E: ${ae.toFixed(3)} | N: ${an.toFixed(3)}`;
+    } catch (_) {
+      ainEl.textContent = 'خطأ';
+    }
+  }
+});
+
+  const sp=document.querySelector('#modal-map .tool-body .row .row');if(sp)sp.insertAdjacentHTML('beforeend','<button class="g" onclick="exportKML()">KML</button><button class="g" onclick="exportCSV()">CSV</button><button class="g" onclick="exportDXF()">DXF</button>');
 const PT=()=>{if(!pts.length){toast('لا توجد نقاط','warn');return null}return pts.map(p=>{const[e,n]=proj4('WGS84','EPSG:22992',[p[1],p[0]]);return{lat:p[0],lng:p[1],e,n}})};
 window.exportKML=()=>{const a=PT();if(!a)return;let k='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+a.map((p,i)=>`<Placemark><name>P${i+1}</name><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`).join('');
   if(a.length>2)k+=`<Placemark><name>Boundary</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${a.concat(a[0]).map(p=>p.lng+','+p.lat+',0').join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;dl(k+'</Document></kml>','survey-'+Date.now()+'.kml','application/vnd.google-earth.kml+xml')};
