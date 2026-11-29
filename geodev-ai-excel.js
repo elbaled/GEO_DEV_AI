@@ -1097,11 +1097,15 @@ opacity: 0.82;
             </button>
             <button type="button" class="gd-ex-btn" style="padding:4px 8px;font-size:11px;" id="gdToggleLabelsBtn">النصوص</button>
             <button type="button" class="gd-ex-btn" style="padding:4px 8px;font-size:11px;" id="gdCycleConnectBtn">التوصيل: حسب الكود</button>
-            <select id="gdCrsSelect" class="gd-ex-btn" style="padding:4px 8px;font-size:11px;">
-              <option value="UTM36N" selected>UTM Zone 36N</option>
-              <option value="UTM35N">UTM Zone 35N</option>
+                        <select id="gdCrsSelect" class="gd-ex-btn" style="padding:4px 8px;font-size:11px;">
+              <option value="UTM36N" selected>UTM Zone 36N (مصر / غرب السعودية)</option>
+              <option value="UTM37N">UTM Zone 37N (غرب ووسط السعودية)</option>
+              <option value="UTM38N">UTM Zone 38N (الرياض / وسط السعودية)</option>
+              <option value="UTM39N">UTM Zone 39N (الشرقية / الخليج)</option>
+              <option value="UTM35N">UTM Zone 35N (غرب مصر)</option>
               <option value="WGS84">WGS84 (Lat/Lon)</option>
             </select>
+
           </div>
         </div>
 
@@ -1574,7 +1578,9 @@ opacity: 0.82;
     if (crsMode === "WGS84" || (Math.abs(easting) <= 180 && Math.abs(northing) <= 90)) {
       return { lon: easting, lat: northing };
     }
-    const zoneNumber = crsMode === "UTM35N" ? 35 : 36;
+      const zoneMatch = crsMode.match(/^UTM(\d{2})N$/);
+    const zoneNumber = zoneMatch ? parseInt(zoneMatch[1], 10) : 36;
+
     const a = 6378137.0;
     const e = 0.0818191908426215;
     const e1sq = 0.00673949674227643;
