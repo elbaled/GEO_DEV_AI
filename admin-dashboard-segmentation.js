@@ -1,19 +1,20 @@
 /* ============================================================================
-   لوحة الإدارة ومخزن الحسابات + صلاحية عرض الإحصائيات فقط لمنسق الكورسات (Course Manager)
-   + إرسال إشعارات اشتراك PRO للحسابات بدون اشتراك نشط (جماعي وفردي)
+   لوحة الإدارة ومخزن الحسابات + صلاحية منسق الكورسات + إشعارات PRO (نسخة مستقرة سريعة الاستجابة)
    ============================================================================ */
 (function () {
   "use strict";
-  if (window.GEOAdminDashboardSegV5Init) return;
-  window.GEOAdminDashboardSegV5Init = true;
+  if (window.GEOAdminDashboardSegV7Init) return;
+  window.GEOAdminDashboardSegV7Init = true;
 
   const ADMIN_EMAIL = "eng.ahmedsamir.gis@gmail.com";
+
   // حارس حماية: إغلاق نافذة انتهاء التجربة تلقائياً عن الأدمن والمشتركين النشطين
   setInterval(() => {
-    const modal = Array.from(document.querySelectorAll("div")).find(el =>
-      el.textContent &&
-      el.textContent.includes("انتهت الفترة التجريبية (3 أيام)") &&
-      getComputedStyle(el).position === "fixed"
+    const modal = Array.from(document.querySelectorAll("div")).find(
+      el =>
+        el.textContent &&
+        el.textContent.includes("انتهت الفترة التجريبية (3 أيام)") &&
+        getComputedStyle(el).position === "fixed"
     );
     if (!modal) return;
 
@@ -26,7 +27,7 @@
       modal.style.display = "none";
       modal.remove();
     }
-  }, 400);
+  }, 600);
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -42,6 +43,16 @@
   let searchQuery = "";
   let visibleLimit = 30;
   let lastGeneratedCourseCode = "";
+  let renderDebounceTimer = null;
+  let lastTouchInteractionAt = 0;
+
+  function notifyUser(msg, type = "info") {
+    if (typeof window.toast === "function") {
+      window.toast(msg, type);
+    } else {
+      alert(msg);
+    }
+  }
 
   function escapeHTML(val) {
     return String(val ?? "").replace(/[&<>"']/g, ch => ({
@@ -70,6 +81,18 @@
         margin: 14px 0;
         border: 2px solid #e09f24;
         color: #0f172a;
+        position: relative;
+        z-index: 5;
+        pointer-events: auto !important;
+      }
+      #gdAdminDashboardSection button,
+      #gdAdminDashboardSection input,
+      #gdAdminDashboardSection select,
+      #gdCourseCodeGenCard button,
+      #gdCourseCodeGenCard input,
+      #gdCourseCodeGenCard select {
+        pointer-events: auto !important;
+        touch-action: manipulation;
       }
       .gd-admin-top-row {
         display: flex;
@@ -97,7 +120,6 @@
         font-family: inherit;
       }
 
-      /* الرسم البياني للدخول والخروج اليومي */
       .gd-chart-bars {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
@@ -150,10 +172,9 @@
         margin-top: 8px;
       }
 
-      /* شبكة التصنيفات */
       .gd-segment-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
         gap: 9px;
         margin-bottom: 14px;
       }
@@ -164,6 +185,7 @@
         padding: 11px;
         cursor: pointer;
         transition: all 0.2s ease;
+        user-select: none;
       }
       .gd-segment-card:hover, .gd-segment-card.active {
         border-color: #e09f24;
@@ -199,9 +221,9 @@
       .gd-users-section-title { font-size: 14.5px; font-weight: 900; color: #0f172a; }
       .gd-user-cards-list {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
         gap: 11px;
-        max-height: 560px;
+        max-height: 580px;
         overflow-y: auto;
       }
       .gd-admin-user-card {
@@ -216,7 +238,7 @@
       }
       .gd-auc-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
       .gd-auc-name { font-weight: 900; font-size: 13.5px; color: #0f172a; }
-      .gd-auc-email { font-size: 11.5px; color: #64748b; user-select: all; }
+      .gd-auc-email { font-size: 11.5px; color: #64748b; user-select: all; word-break: break-all; }
       .gd-badge { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; }
       .gd-badge.active-pro { background: #dcfce7; color: #166534; }
       .gd-badge.active-plus { background: #fef3c7; color: #92400e; }
@@ -234,15 +256,16 @@
       .gd-auc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
       .gd-admin-btn {
         flex: 1;
-        min-width: 78px;
-        padding: 7px 5px;
-        font-size: 11px;
+        min-width: 76px;
+        padding: 8px 6px;
+        font-size: 11.5px;
         font-weight: 900;
         border-radius: 8px;
         cursor: pointer;
         border: none;
         font-family: inherit;
       }
+      .gd-admin-btn:active { transform: scale(0.97); }
       .gd-admin-btn.upgrade-pro { background: #0284c7; color: #fff; }
       .gd-admin-btn.courses-btn { background: #7c3aed; color: #fff; }
       .gd-admin-btn.demote { background: #dc2626; color: #fff; }
@@ -309,7 +332,6 @@
         font-size: 12px;
       }
 
-      /* إخفاء بطاقة إنشاء أكواد GEO الأصلية عن منسق الكورسات */
       body.gd-course-mgr-restricted #adminPanel .gd-hide-for-course-mgr {
         display: none !important;
       }
@@ -369,20 +391,16 @@
     return 0;
   }
 
-  // إظهار تبويب "الإدارة" وإحصائيات المنصة لمنسق الكورسات مع إخفاء بطاقة إنشاء أكواد GEO عنه
   function applyCourseManagerAdminViewRestrictions() {
     if (!isCourseManager || isSuperAdmin) return;
-
     document.body.classList.add("gd-course-mgr-restricted");
 
-    // إظهار زر الإدارة في شريط التنقل
     const adminNavBtn = document.querySelector('[data-t="admin"]');
     if (adminNavBtn) {
       adminNavBtn.style.display = "";
       adminNavBtn.hidden = false;
     }
 
-    // إخفاء بطاقة إنشاء أكواد GEO وإعدادات القفل عن منسق الكورسات
     const adminPanel = document.getElementById("adminPanel") || document.getElementById("admin");
     if (adminPanel) {
       adminPanel.style.display = "";
@@ -401,7 +419,32 @@
     }
   }
 
-  function rebuildMergedUsers() {
+  // تأخير إعادة الرسم حتى لا تتجمد الأزرار أثناء التفاعل مع اللوحة
+  function scheduleDashboardRender(immediate = false) {
+    if (immediate) {
+      clearTimeout(renderDebounceTimer);
+      renderAdminDashboard();
+      return;
+    }
+
+    // إذا كان المستخدم يبحث أو يلمس اللوحة حالياً، نؤجل التحديث التلقائي 3 ثوانٍ
+    const searchEl = document.getElementById("gdWarehouseSearchInput");
+    const isTyping = searchEl && document.activeElement === searchEl;
+    const isRecentlyTouched = Date.now() - lastTouchInteractionAt < 3000;
+
+    if (isTyping || isRecentlyTouched) {
+      clearTimeout(renderDebounceTimer);
+      renderDebounceTimer = setTimeout(() => scheduleDashboardRender(false), 3200);
+      return;
+    }
+
+    clearTimeout(renderDebounceTimer);
+    renderDebounceTimer = setTimeout(() => {
+      renderAdminDashboard();
+    }, 900);
+  }
+
+  function rebuildMergedUsers(immediate = false) {
     const byKey = new Map();
 
     workerUsersMap.forEach((wu, key) => {
@@ -419,7 +462,7 @@
       return ta - tb;
     });
 
-    renderAdminDashboard();
+    scheduleDashboardRender(immediate);
   }
 
   function categorizeUser(u) {
@@ -592,12 +635,23 @@
       }
     }
 
+    // دمج نشاط المستخدمين اليومي من بيانات الحسابات المدمجة إذا كانت gd_user_activity فارغة
+    const fallbackByDate = new Map();
+    mergedUsersList.forEach(u => {
+      const ts = parseTimestampMs(u.lastActive || u.lastLogin || u.updatedAt || u.createdAt);
+      if (!ts) return;
+      const key = new Date(ts).toISOString().slice(0, 10);
+      const cur = fallbackByDate.get(key) || { date: key, logins: 0, logouts: 0 };
+      cur.logins++;
+      fallbackByDate.set(key, cur);
+    });
+
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(Date.now() - i * DAY_MS);
       const key = d.toISOString().slice(0, 10);
       const label = `${d.getMonth() + 1}-${d.getDate()}`;
-      const found = dailyActivityStats.find(x => x.date === key) || { logins: 0, logouts: 0 };
+      const found = dailyActivityStats.find(x => x.date === key) || fallbackByDate.get(key) || { logins: 0, logouts: 0 };
       days.push({ label, logins: found.logins, logouts: found.logouts });
     }
 
@@ -608,7 +662,7 @@
         <h3 class="gd-admin-title">الرسم البياني لحركة الدخول والخروج اليومية (آخر 7 أيام)</h3>
       </div>
       <div class="gd-chart-legend">
-        <span style="color:#16a34a;">■ تسجيل الدخول اليومي</span>
+        <span style="color:#16a34a;">■ تسجيل الدخول / النشاط اليومي</span>
         <span style="color:#dc2626;">■ تسجيل الخروج / انتهاء الجلسة</span>
       </div>
 
@@ -712,7 +766,6 @@
       }
     });
 
-    // إذا كان منسق كورسات: يرى ملخص الأعداد والإحصائيات فقط (بدون بيانات المستخدمين الخاصة أو أزرار التعديل)
     if (!isSuperAdmin && isCourseManager) {
       section.innerHTML = `
         <div class="gd-admin-top-row">
@@ -776,11 +829,17 @@
     section.innerHTML = `
       <div class="gd-admin-top-row">
         <h3 class="gd-admin-title">مخزن وتصنيف حسابات المنصة (${mergedUsersList.length} حساب)</h3>
-        <button type="button" class="gd-bulk-fix-btn" onclick="window.GEOAdminSegActions.enforce3DaysOnOldUsers()">
-          تصفية القدامى وضبط الجميع على 3 أيام
-        </button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" onclick="window.GEOAdminSegActions.forceRefreshNow()"
+            style="background:#0284c7;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;">
+            تحديث القائمة
+          </button>
+          <button type="button" class="gd-bulk-fix-btn" onclick="window.GEOAdminSegActions.enforce3DaysOnOldUsers()">
+            تصفية القدامى وضبط الجميع على 3 أيام
+          </button>
+        </div>
       </div>
-      
+
       <div class="gd-segment-grid">
         ${Object.entries(segments)
           .map(
@@ -795,7 +854,7 @@
           .join("")}
       </div>
 
-      <input type="text" class="gd-warehouse-search" placeholder="ابحث في مخزن الحسابات بالاسم أو البريد الإلكتروني..."
+      <input type="text" id="gdWarehouseSearchInput" class="gd-warehouse-search" placeholder="ابحث في مخزن الحسابات بالاسم أو البريد الإلكتروني..."
         value="${escapeHTML(searchQuery)}" oninput="window.GEOAdminSegActions.searchWarehouse(this.value)">
 
       <div class="gd-users-section-header">
@@ -884,7 +943,7 @@
   async function dispatchProNotification(targetEmails, customTitle, customBody) {
     const cleanEmails = [...new Set((targetEmails || []).map(e => String(e || "").trim().toLowerCase()).filter(Boolean))];
     if (!cleanEmails.length) {
-      if (typeof toast === "function") toast("لا توجد حسابات مستهدفة للإرسال", "warn");
+      notifyUser("لا توجد حسابات مستهدفة للإرسال", "warn");
       return;
     }
 
@@ -935,9 +994,7 @@
       }
     } catch (_) {}
 
-    if (typeof toast === "function") {
-      toast(`تم إرسال إشعار اشتراك PRO إلى ${sentCount || cleanEmails.length} حساب بنجاح`, "success");
-    }
+    notifyUser(`تم إرسال إشعار اشتراك PRO إلى ${sentCount || cleanEmails.length} حساب بنجاح`, "success");
   }
 
   function openSendProNotifyModal(targetEmails, labelText) {
@@ -1028,7 +1085,7 @@
               });
             }
           });
-          rebuildMergedUsers();
+          rebuildMergedUsers(false);
           break;
         }
       }
@@ -1039,6 +1096,7 @@
     const db = getFirestoreDb();
     if (!db) return;
 
+    let firstUsersLoad = true;
     db.collection("users").onSnapshot(
       snap => {
         firestoreUsersMap.clear();
@@ -1047,7 +1105,8 @@
           const key = String(d.email || doc.id).toLowerCase();
           firestoreUsersMap.set(key, { id: doc.id, uid: doc.id, ...d });
         });
-        rebuildMergedUsers();
+        rebuildMergedUsers(firstUsersLoad);
+        firstUsersLoad = false;
       },
       () => {}
     );
@@ -1108,6 +1167,12 @@
   }
 
   window.GEOAdminSegActions = {
+    forceRefreshNow() {
+      lastTouchInteractionAt = 0;
+      renderAdminDashboard();
+      notifyUser("تم تحديث قائمة الحسابات والإحصائيات", "success");
+    },
+
     setFilter(key) {
       currentCategoryFilter = key;
       visibleLimit = 30;
@@ -1118,6 +1183,11 @@
       searchQuery = val || "";
       visibleLimit = 30;
       renderAdminDashboard();
+      const inp = document.getElementById("gdWarehouseSearchInput");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
     },
 
     loadMore() {
@@ -1184,9 +1254,7 @@
         lastGeneratedCourseCode = newCode;
         if (noteInput) noteInput.value = "";
         mountCourseCodeGeneratorCard();
-        if (typeof window.toast === "function") {
-          window.toast("تم إنشاء كود الكورسات بنجاح.", "success");
-        }
+        notifyUser("تم إنشاء كود الكورسات بنجاح.", "success");
       } catch (err) {
         alert("حدث خطأ أثناء إنشاء كود الكورسات: " + err.message);
       } finally {
@@ -1201,11 +1269,7 @@
       if (navigator.clipboard) {
         navigator.clipboard.writeText(code).catch(() => {});
       }
-      if (typeof window.toast === "function") {
-        window.toast("تم نسخ الكود: " + code, "success");
-      } else {
-        alert("تم نسخ الكود: " + code);
-      }
+      notifyUser("تم نسخ الكود: " + code, "success");
     },
 
     async deleteCourseCode(code) {
@@ -1242,9 +1306,7 @@
         });
         if (emailInput) emailInput.value = "";
         if (nameInput) nameInput.value = "";
-        if (typeof window.toast === "function") {
-          window.toast("تم منح صلاحية منسق الكورسات للحساب بنجاح.", "success");
-        }
+        notifyUser("تم منح صلاحية منسق الكورسات للحساب بنجاح.", "success");
       } catch (err) {
         alert("خطأ: " + err.message);
       }
@@ -1256,9 +1318,7 @@
       if (!db || !confirm("هل تريد سحب صلاحية منسق الكورسات من " + email + "؟")) return;
       try {
         await db.collection("geodev_course_managers").doc(email).delete();
-        if (typeof window.toast === "function") {
-          window.toast("تم سحب الصلاحية بنجاح.", "success");
-        }
+        notifyUser("تم سحب الصلاحية بنجاح.", "success");
       } catch (err) {
         alert("خطأ: " + err.message);
       }
@@ -1278,9 +1338,8 @@
           },
           { merge: true }
         );
-        if (typeof window.toast === "function") {
-          window.toast(enable ? "تم تفعيل الكورسات لهذا الحساب (30 يوم)." : "تم إلغاء اشتراك الكورسات للحساب.", "success");
-        }
+        notifyUser(enable ? "تم تفعيل الكورسات لهذا الحساب (30 يوم)." : "تم إلغاء اشتراك الكورسات للحساب.", "success");
+        setTimeout(() => renderAdminDashboard(), 200);
       } catch (err) {
         alert("فشل التحديث: " + err.message);
       }
@@ -1323,9 +1382,8 @@
 
       try {
         await userRef.set(updateData, { merge: true });
-        if (typeof window.toast === "function") {
-          window.toast("تم تحديث حالة الحساب بنجاح.", "success");
-        }
+        notifyUser(planType === "pro" ? "تم تفعيل اشتراك PRO للحساب بنجاح." : "تم إلغاء اشتراك الحساب.", "success");
+        setTimeout(() => renderAdminDashboard(), 200);
       } catch (err) {
         alert("فشل تحديث الحساب: " + err.message);
       }
@@ -1369,6 +1427,7 @@
       }
 
       alert(`تم تحديث وتصفية ${updatedCount} حساب بنجاح.`);
+      renderAdminDashboard();
     }
   };
 
@@ -1411,6 +1470,13 @@
   }
 
   function init() {
+    // تتبع لمس المستخدم للوحة لتأجيل التحديث الخلفي أثناء النقر
+    document.addEventListener("pointerdown", e => {
+      if (e.target.closest("#gdAdminDashboardSection, #gdCourseCodeGenCard")) {
+        lastTouchInteractionAt = Date.now();
+      }
+    }, true);
+
     if (!checkAdminOrCourseManager()) {
       const iv = setInterval(() => {
         if (checkAdminOrCourseManager()) clearInterval(iv);
