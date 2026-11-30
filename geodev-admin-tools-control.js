@@ -1,18 +1,20 @@
 /* ============================================================================
-   GeoDev Unified Admin Tools Control, 48h PRO Trial & 5-Free Satellite Previews (V2.0)
-   - يدمج جميع أدوات المساحة والإكسيل والهندسة داخل بوكس التحكم العلوي الموحد (#gdCtl)
+   GeoDev Admin Tools, Unified Control Box, 48h PRO Trial & 5-Free Satellite Gate (V1.7)
+   - مبني على النسخة المستقرة V1.6 بدون أي MutationObserver ثقيل لضمان عمل الأكاديمية والمنصة بكفاءة
+   - يدمج جميع الأدوات داخل بوكس «التحكم في الأدوات والأقسام» العلوي الموحد (#gdCtl)
    - خيارات موحدة بدون PLUS: (مجاني / PRO / مقفول) مع زر «حفظ ونشر لجميع المستخدمين»
    - يضع شارة PRO على الكروت والمحطات عند ضبطها على PRO
-   - تجربة مجانية لمدة يومين (48 ساعة) فقط لحسابات PRO + قفل الحسابات الأقدم من 23 نوفمبر
+   - فترة تجربة الـ PRO يومين (48 ساعة) فقط + قفل الحسابات الأقدم من 23 نوفمبر 2026
    - معاينة القمر الصناعي في لوحة الكاد: 5 مرات مجانية فقط لغير مشتركي PRO
    ============================================================================ */
 (function () {
   "use strict";
-  if (window.GeoDevAdminToolsCtrlV20Init) return;
-  window.GeoDevAdminToolsCtrlV20Init = true;
+  if (window.GeoDevAdminToolsCtrlV16Init) return;
+  window.GeoDevAdminToolsCtrlV16Init = true;
 
   const ADMIN_EMAIL = "eng.ahmedsamir.gis@gmail.com";
   const STORAGE_KEY = "gd_ctl";
+  const LEGACY_STORAGE_KEY = "gd_custom_tools_permissions_v2";
   const TRIAL_LOCAL_KEY = "gd_tools_trials_v2";
   const SAT_USES_KEY = "gd_sat_preview_uses_v1";
   const TUTORIAL_SEEN_PREFIX = "gd_excel_tut_v1_seen_";
@@ -23,47 +25,116 @@
   const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000; // يومين (48 ساعة) فقط
   const MAX_FREE_SAT_PREVIEWS = 5;
 
-  // تعريف جميع الأدوات الحديثة والمساحية التي تُضاف إلى لوحة التحكم العلوية الموحدة
-  const unifiedExtraGroups = [
+  const managedTools = [
     {
-      groupName: "محطة إكسيل المساحة والـ GIS المتقدمة",
-      items: [
-        { id: "t:ai_survey_excel", name: "محطة إكسيل المساحة الذكية (Survey & GIS Excel)", defaultState: "pro", selector: "#gdAiExcelStudio" },
-        { id: "t:excel_sat_preview", name: "معاينة القمر الصناعي في لوحة الكاد (5 مرات مجانية)", defaultState: "free", selector: "#gdSatPreviewToggleBtn" },
-        { id: "t:excel_surfaces_vol", name: "حساب كميات الحفر والردم بين سطحين (NGL + Design)", defaultState: "pro", selector: "#gdVtSurfacesPane" },
-        { id: "t:excel_batch_takeoff", name: "حصر المساحات المغلقة وتجميع الأطوال دفعة واحدة", defaultState: "pro", selector: "#gdVtTakeoffPane" },
-        { id: "t:pipe_trench_calc", name: "حاسبة أعمال الصرف والحفر (قاع الحفر وظهر الماسورة)", defaultState: "pro", selector: "#gdPipeCalcCard" }
-      ]
+      id: "ai_survey_excel",
+      name: "محطة إكسيل المساحة الذكية (AI Survey & GIS Excel)",
+      category: "محطة إكسيل المساحة والـ GIS المتقدمة",
+      selector: "#gdAiExcelStudio",
+      defaultTier: "pro"
     },
     {
-      groupName: "أدوات المساحة والهندسة الإضافية",
-      items: [
-        { id: "t:heron_area", name: "المساحات ورسم المثلثات (هيرون)", defaultState: "pro", cardMatch: "هيرون" },
-        { id: "t:arch_autocad_ai", name: "الأوتوكاد المعماري الذكي (AI)", defaultState: "pro", cardMatch: "الأوتوكاد المعماري" },
-        { id: "t:croquis_subdiv", name: "لوحة الكروكي والفرز الشرعي", defaultState: "pro", cardMatch: "الكروكي والفرز" },
-        { id: "t:inheritance_split", name: "تقسيم الأنصبة والمسطحات", defaultState: "pro", cardMatch: "تقسيم الأنصبة" },
-        { id: "t:stakeout_marks", name: "كشف علامات الملكية والتوقيع", defaultState: "pro", cardMatch: "علامات الملكية" },
-        { id: "t:building_boq", name: "كميات مواد البناء والتسعير", defaultState: "pro", cardMatch: "مواد البناء" },
-        { id: "t:project_expenses", name: "حسابات ومصاريف المشاريع", defaultState: "pro", cardMatch: "حسابات ومصاريف" }
-      ]
+      id: "excel_sat_preview",
+      name: "معاينة القمر الصناعي في لوحة الكاد (5 مرات مجانية)",
+      category: "محطة إكسيل المساحة والـ GIS المتقدمة",
+      selector: "#gdSatPreviewToggleBtn",
+      defaultTier: "free"
     },
     {
-      groupName: "أدوات البرمجة والأتمتة",
-      items: [
-        { id: "t:code_lisp_studio", name: "استوديو ومكتبة الليسبات والأكواد (.LSP / .PY)", defaultState: "pro", selector: "#gdCodeStudioCard, #gdLispLibraryBox" }
-      ]
+      id: "excel_surfaces_vol",
+      name: "حساب كميات الحفر والردم بين سطحين (NGL + Design)",
+      category: "محطة إكسيل المساحة والـ GIS المتقدمة",
+      selector: "#gdVtSurfacesPane",
+      defaultTier: "pro"
+    },
+    {
+      id: "excel_batch_takeoff",
+      name: "حصر المساحات المغلقة وتجميع الأطوال دفعة واحدة",
+      category: "محطة إكسيل المساحة والـ GIS المتقدمة",
+      selector: "#gdVtTakeoffPane",
+      defaultTier: "pro"
+    },
+    {
+      id: "pipe_trench_calc",
+      name: "حاسبة أعمال الصرف والحفر (قاع الحفر وظهر الماسورة)",
+      category: "محطة إكسيل المساحة والـ GIS المتقدمة",
+      selector: "#gdPipeCalcCard",
+      defaultTier: "pro"
+    },
+    {
+      id: "heron_area",
+      name: "المساحات ورسم المثلثات (هيرون)",
+      category: "أدوات المساحة والهندسة الإضافية",
+      cardMatch: "هيرون",
+      defaultTier: "pro"
+    },
+    {
+      id: "arch_autocad_ai",
+      name: "الأوتوكاد المعماري الذكي (AI)",
+      category: "أدوات المساحة والهندسة الإضافية",
+      selector: "[data-tool='arch-cad'], #archCadCard",
+      cardMatch: "الأوتوكاد المعماري",
+      defaultTier: "pro"
+    },
+    {
+      id: "croquis_subdiv",
+      name: "لوحة الكروكي والفرز الشرعي",
+      category: "أدوات المساحة والهندسة الإضافية",
+      cardMatch: "الكروكي والفرز",
+      defaultTier: "pro"
+    },
+    {
+      id: "inheritance_split",
+      name: "تقسيم الأنصبة والمسطحات",
+      category: "أدوات المساحة والهندسة الإضافية",
+      cardMatch: "تقسيم الأنصبة",
+      defaultTier: "pro"
+    },
+    {
+      id: "stakeout_marks",
+      name: "كشف علامات الملكية والتوقيع",
+      category: "أدوات المساحة والهندسة الإضافية",
+      cardMatch: "علامات الملكية",
+      defaultTier: "pro"
+    },
+    {
+      id: "building_boq",
+      name: "كميات مواد البناء والتسعير",
+      category: "أدوات المساحة والهندسة الإضافية",
+      cardMatch: "مواد البناء",
+      defaultTier: "pro"
+    },
+    {
+      id: "project_expenses",
+      name: "حسابات ومصاريف المشاريع",
+      category: "أدوات المساحة والهندسة الإضافية",
+      cardMatch: "حسابات ومصاريف",
+      defaultTier: "pro"
+    },
+    {
+      id: "code_lisp_studio",
+      name: "استوديو ومكتبة الليسبات والأكواد (.LSP / .PY)",
+      category: "أدوات البرمجة والأتمتة",
+      selector: "#gdCodeStudioCard, #gdLispLibraryBox",
+      defaultTier: "pro"
+    },
+    {
+      id: "cert_qr_system",
+      name: "استخراج الشهادات المعتمدة والتحقق بالـ QR Code",
+      category: "الأكاديمية والشهادات",
+      selector: "[data-generate-cert]",
+      defaultTier: "free"
     }
   ];
 
-  const allExtraItems = unifiedExtraGroups.flatMap(g => g.items);
-
-  let ctlMap = {};
+  let permissionsMap = {};
   let userTrialsMap = {};
   let userTier = "free";
   let currentUid = null;
   let currentUserName = "";
   let currentUserEmail = "";
   let userCreatedAtMs = 0;
+  let debounceTimer = null;
 
   function getDb() {
     try {
@@ -74,21 +145,11 @@
     return null;
   }
 
-  function loadCtlMap() {
-    try {
-      ctlMap = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
-    } catch (_) {
-      ctlMap = {};
-    }
-    try {
-      userTrialsMap = JSON.parse(localStorage.getItem(TRIAL_LOCAL_KEY) || "{}") || {};
-    } catch (_) {
-      userTrialsMap = {};
-    }
-  }
-
-  function getItemState(item) {
-    return ctlMap[item.id] || item.defaultState || "pro";
+  function normalizeState(val, fallback) {
+    if (!val) return fallback;
+    if (val === "plus") return "pro";
+    if (val === "locked") return "off";
+    return val;
   }
 
   function resolveUserDisplayName(user, docData = {}) {
@@ -133,398 +194,7 @@
   }
 
   /* ============================================================================
-     1. دمج جميع الأدوات الجديدة في بوكس التحكم العلوي (#gdCtl) وحذف البوكس السفلي
-     ============================================================================ */
-  function injectUnifiedControlsIntoTopBox() {
-    // حذف أي صندوق سفلي مكرر (PLUS / بلس)
-    const oldBottomBox = document.getElementById("gdAdminAddedToolsBox");
-    if (oldBottomBox) oldBottomBox.remove();
-
-    const gdCtl = document.getElementById("gdCtl");
-    if (!gdCtl) return;
-
-    const saveBtn = gdCtl.querySelector("button[onclick*='saveCtl']");
-    if (!saveBtn) return;
-
-    // إزالة أي خيارات PLUS قديمة إن وجدت
-    gdCtl.querySelectorAll("option[value='plus']").forEach(opt => opt.remove());
-
-    unifiedExtraGroups.forEach((group, gIdx) => {
-      const markerId = `gdUnifiedExtraGroup_${gIdx}`;
-      if (document.getElementById(markerId)) return;
-
-      const wrapper = document.createElement("div");
-      wrapper.id = markerId;
-      wrapper.style.marginTop = "10px";
-
-      wrapper.innerHTML =
-        `<b>${group.groupName}</b>` +
-        group.items
-          .map(item => {
-            const cur = getItemState(item);
-            return `
-              <div class="ctl-row">
-                <label>${item.name}</label>
-                <select data-ctl="${item.id}">
-                  <option value="free" ${cur === "free" ? "selected" : ""}>مجاني</option>
-                  <option value="pro" ${cur === "pro" ? "selected" : ""}>PRO</option>
-                  <option value="off" ${cur === "off" ? "selected" : ""}>مقفول</option>
-                </select>
-              </div>
-            `;
-          })
-          .join("");
-
-      saveBtn.insertAdjacentElement("beforebegin", wrapper);
-    });
-  }
-
-  // ربط دالة الحفظ العلوية saveCtl لتشمل جميع الأدوات المدمجة حديثاً وتنشرها لجميع المستخدمين
-  function hookUnifiedSaveCtl() {
-    if (window._gdUnifiedSaveCtlHooked) return;
-    if (typeof window.saveCtl === "function") {
-      window._gdUnifiedSaveCtlHooked = true;
-      const origSaveCtl = window.saveCtl;
-      window.saveCtl = async function () {
-        await origSaveCtl.apply(this, arguments);
-        const updated = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
-        document.querySelectorAll("#gdCtl [data-ctl]").forEach(sel => {
-          updated[sel.dataset.ctl] = sel.value;
-        });
-        ctlMap = updated;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(ctlMap));
-        enforceAllToolsAndBadges(true);
-        try {
-          if (typeof window.geoApi === "function") {
-            await window.geoApi("/admin/config", { method: "POST", body: { cfg: ctlMap } });
-          }
-        } catch (_) {}
-      };
-    }
-  }
-
-  /* ============================================================================
-     2. فترة التجربة (يومين فقط = 48 ساعة) + شارات PRO على الكروت والأدوات
-     ============================================================================ */
-  function getOrStartToolTrial(toolId) {
-    if (isLegacyBeforeNov23()) {
-      return { active: false, remainingText: "" };
-    }
-
-    const now = Date.now();
-    let startedAt = Number(userTrialsMap[toolId] || 0);
-
-    if (!startedAt) {
-      startedAt = userCreatedAtMs >= CUTOFF_NOV_23_MS ? userCreatedAtMs : now;
-      userTrialsMap[toolId] = startedAt;
-      localStorage.setItem(TRIAL_LOCAL_KEY, JSON.stringify(userTrialsMap));
-
-      if (currentUid) {
-        const db = getDb();
-        if (db) {
-          db.collection("users")
-            .doc(currentUid)
-            .collection("tool_trials")
-            .doc(toolId.replace(":", "_"))
-            .set({ startedAt, expiresAt: startedAt + TWO_DAYS_MS }, { merge: true })
-            .catch(() => {});
-        }
-      }
-    }
-
-    const remainingMs = startedAt + TWO_DAYS_MS - now;
-    if (remainingMs <= 0) {
-      return { active: false, remainingText: "" };
-    }
-
-    const remDays = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
-    const remHours = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-    const remainingText =
-      remDays > 0 ? `متبقي ${remDays} يوم و ${remHours} ساعة` : `متبقي ${Math.max(1, remHours)} ساعة`;
-
-    return { active: true, remainingText };
-  }
-
-  function applyProBadgeToElement(el, state) {
-    if (!el) return;
-    el.style.position = "relative";
-    const oldBadge = el.querySelector(".gd-unified-pro-badge");
-
-    if (state === "pro") {
-      if (!oldBadge) {
-        const badge = document.createElement("span");
-        badge.className = "pro-b gd-unified-pro-badge";
-        badge.textContent = "PRO";
-        el.prepend(badge);
-      }
-    } else if (oldBadge) {
-      oldBadge.remove();
-    }
-  }
-
-  function enforceAllToolsAndBadges(forceRefresh = false) {
-    injectUnifiedControlsIntoTopBox();
-    injectRewatchTutorialButton();
-    updateSatelliteButtonCounter();
-
-    const isAdmin = userTier === "admin" || sessionStorage.getItem("gd_role") === "admin";
-    const hasPro = checkPlatformProStatus();
-    const displayName = currentUserName || resolveUserDisplayName(null);
-
-    allExtraItems.forEach(item => {
-      const state = getItemState(item);
-
-      // 1. مطابقة كروت قسم المساحة بالاسم لوضع شارة PRO أو الإخفاء أو القفل
-      if (item.cardMatch) {
-        const cards = Array.from(document.querySelectorAll("#surveyGrid .dash-card, #s-survey .dash-card"));
-        cards.forEach(card => {
-          if (!(card.textContent || "").includes(item.cardMatch)) return;
-
-          if (state === "off" && !isAdmin) {
-            card.style.display = "none";
-            return;
-          }
-          card.style.display = "";
-          applyProBadgeToElement(card, state);
-
-          if (state === "pro" && !hasPro && !isAdmin && !card.dataset.gdProIntercepted) {
-            card.dataset.gdProIntercepted = "1";
-            card.addEventListener(
-              "click",
-              e => {
-                if (getItemState(item) === "pro" && !checkPlatformProStatus()) {
-                  e.preventDefault();
-                  e.stopImmediatePropagation();
-                  if (typeof window.showPro === "function") window.showPro("lock");
-                }
-              },
-              true
-            );
-          }
-        });
-      }
-
-      // 2. مطابقة المحطات والأقسام المحددة بالـ selector
-      if (item.selector && item.id !== "t:excel_sat_preview") {
-        const targets = document.querySelectorAll(item.selector);
-        targets.forEach(el => {
-          const lockId = `gdToolLockOverlay_${item.id.replace(":", "_")}`;
-          const trialBannerId = `gdToolTrialBanner_${item.id.replace(":", "_")}`;
-          const existingOverlay = el.querySelector(`#${lockId}`);
-          const existingBanner = el.querySelector(`#${trialBannerId}`);
-
-          if (state === "off" && !isAdmin) {
-            el.style.display = "none";
-            return;
-          }
-
-          el.style.display = "";
-          applyProBadgeToElement(el, state);
-
-          if (!currentUid || state === "free" || hasPro || isAdmin) {
-            if (existingOverlay) existingOverlay.remove();
-            if (existingBanner) existingBanner.remove();
-            return;
-          }
-
-          const trial = getOrStartToolTrial(item.id);
-          const sig = `${state}_${trial.active ? "2d" : "locked"}_${displayName}`;
-          if (!forceRefresh && el.dataset.gdAppliedSig === sig) return;
-          el.dataset.gdAppliedSig = sig;
-
-          if (trial.active) {
-            if (existingOverlay) existingOverlay.remove();
-            let banner = existingBanner;
-            if (!banner) {
-              banner = document.createElement("div");
-              banner.id = trialBannerId;
-              banner.style.cssText = `
-                direction: rtl; text-align: right;
-                background: linear-gradient(135deg, rgba(224, 159, 36, 0.18), rgba(180, 83, 9, 0.25));
-                border: 1.5px solid #e09f24; border-radius: 12px;
-                padding: 10px 14px; margin-bottom: 12px;
-                display: flex; align-items: center; justify-content: space-between;
-                flex-wrap: wrap; gap: 8px; color: #fef3c7; font-size: 13px;
-              `;
-              el.prepend(banner);
-            }
-            banner.innerHTML = `
-              <div>
-                <strong style="color:#fbbf24;">أهلاً ${displayName} — معاك يومين تجربة مجانية (${trial.remainingText})</strong>
-                <div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;">
-                  بعد انتهاء اليومين تتطلب الأداة الاشتراك في <b>باقة PRO</b>.
-                </div>
-              </div>
-              <a href="https://wa.me/201015912371?text=${encodeURIComponent("مرحباً م. أحمد، أنا " + displayName + " (" + currentUserEmail + ") وأريد الاشتراك في باقة PRO على منصة GeoDev")}"
-                 target="_blank" rel="noopener noreferrer"
-                 style="padding:7px 13px;border-radius:9px;background:#e09f24;color:#141210;font-weight:900;font-size:12px;text-decoration:none;">
-                ترقية إلى PRO
-              </a>
-            `;
-          } else {
-            if (existingBanner) existingBanner.remove();
-            el.style.position = "relative";
-            el.style.minHeight = "250px";
-            if (existingOverlay) existingOverlay.remove();
-
-            const overlay = document.createElement("div");
-            overlay.id = lockId;
-            overlay.style.cssText = `
-              position: absolute; inset: 0; z-index: 50;
-              background: rgba(15, 14, 12, 0.95); backdrop-filter: blur(7px);
-              border-radius: inherit; border: 2px solid #e09f24;
-              display: flex; flex-direction: column;
-              align-items: center; justify-content: center; text-align: center;
-              padding: 20px 16px; color: #f5f5f4;
-            `;
-            overlay.innerHTML = `
-              <div style="display:inline-block;background:rgba(224,159,36,0.16);border:1.5px solid #e09f24;color:#fbbf24;font-size:12px;font-weight:900;padding:4px 14px;border-radius:999px;margin-bottom:8px;">
-                الحساب: ${displayName}
-              </div>
-              <div style="font-size:13px;font-weight:900;color:#f87171;margin-bottom:5px;">
-                انتهت الفترة التجريبية (يومين) لحسابك
-              </div>
-              <h4 style="margin:0 0 8px;font-size:16.5px;font-weight:900;color:#fbbf24;">
-                أداة «${item.name}» متاحة لمشتركي PRO
-              </h4>
-              <p style="margin:0 0 14px;font-size:12.5px;color:#d6d3d1;max-width:380px;line-height:1.7;">
-                مرحباً <b>${displayName}</b>، يرجى تفعيل اشتراكك في <b>باقة PRO</b> للاستمرار في استخدام هذه الأداة:
-              </p>
-              <div style="display:flex;flex-wrap:wrap;gap:9px;justify-content:center;">
-                <a href="https://wa.me/201015912371?text=${encodeURIComponent("مرحباً م. أحمد، أنا " + displayName + " (" + currentUserEmail + ") وأريد تفعيل اشتراك PRO على منصة GeoDev")}"
-                   target="_blank" rel="noopener noreferrer"
-                   style="padding:10px 20px;border-radius:11px;background:linear-gradient(135deg,#e09f24,#b45309);color:#141210;font-weight:900;font-size:13px;text-decoration:none;">
-                  تفعيل PRO عبر واتساب
-                </a>
-                <button type="button" onclick="if(typeof showPro==='function')showPro('lock');"
-                  style="padding:10px 15px;border-radius:11px;border:1.5px solid #e09f24;background:#292524;color:#fbbf24;font-weight:900;font-size:12.5px;cursor:pointer;font-family:inherit;">
-                  إدخال كود تفعيل
-                </button>
-              </div>
-            `;
-            el.appendChild(overlay);
-          }
-        });
-      }
-    });
-  }
-
-  /* ============================================================================
-     3. قيد معاينة القمر الصناعي في لوحة الكاد: 5 مرات مجانية فقط + تحكم الأدمن
-     ============================================================================ */
-  function getSatUsesCount() {
-    const key = `${SAT_USES_KEY}_${currentUid || "guest"}`;
-    return parseInt(localStorage.getItem(key) || "0", 10) || 0;
-  }
-
-  function incrementSatUsesCount() {
-    const key = `${SAT_USES_KEY}_${currentUid || "guest"}`;
-    const next = getSatUsesCount() + 1;
-    localStorage.setItem(key, String(next));
-
-    if (currentUid) {
-      const db = getDb();
-      if (db) {
-        db.collection("users")
-          .doc(currentUid)
-          .set({ satPreviewUsesV1: next }, { merge: true })
-          .catch(() => {});
-      }
-    }
-    return next;
-  }
-
-  function updateSatelliteButtonCounter() {
-    const satBtn = document.getElementById("gdSatPreviewToggleBtn");
-    if (!satBtn) return;
-
-    const satItem = allExtraItems.find(x => x.id === "t:excel_sat_preview");
-    const state = satItem ? getItemState(satItem) : "free";
-    const isAdmin = userTier === "admin" || sessionStorage.getItem("gd_role") === "admin";
-    const hasPro = checkPlatformProStatus();
-
-    if (state === "off" && !isAdmin) {
-      satBtn.style.display = "none";
-      return;
-    }
-    satBtn.style.display = "";
-
-    // إذا كان في وضع القمر الصناعي حالياً، لا نغيّر نص "العودة لمعاينة الكاد"
-    if ((satBtn.textContent || "").includes("العودة")) return;
-
-    if (isAdmin || hasPro) {
-      satBtn.textContent = "معاينة القمر الصناعي";
-      return;
-    }
-
-    if (state === "pro") {
-      satBtn.textContent = "معاينة القمر الصناعي (PRO)";
-      return;
-    }
-
-    const used = getSatUsesCount();
-    const rem = Math.max(0, MAX_FREE_SAT_PREVIEWS - used);
-    satBtn.textContent = `معاينة القمر الصناعي (${rem}/${MAX_FREE_SAT_PREVIEWS} مجانية)`;
-  }
-
-  function installSatellitePreviewGate() {
-    document.addEventListener(
-      "click",
-      e => {
-        const satBtn = e.target.closest("#gdSatPreviewToggleBtn");
-        if (!satBtn) return;
-
-        // إذا كان المستخدم يضغط للعودة من القمر الصناعي إلى الكاد، نسمح له فوراً
-        if ((satBtn.textContent || "").includes("العودة")) {
-          setTimeout(updateSatelliteButtonCounter, 100);
-          return;
-        }
-
-        const isAdmin = userTier === "admin" || sessionStorage.getItem("gd_role") === "admin";
-        const hasPro = checkPlatformProStatus();
-        if (isAdmin || hasPro) return;
-
-        const satItem = allExtraItems.find(x => x.id === "t:excel_sat_preview");
-        const state = satItem ? getItemState(satItem) : "free";
-
-        if (state === "off") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (typeof toast === "function") toast("معاينة القمر الصناعي مقفولة حالياً من الإدارة", "warn");
-          return;
-        }
-
-        if (state === "pro") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (typeof window.showPro === "function") window.showPro("lock");
-          return;
-        }
-
-        const used = getSatUsesCount();
-        if (used >= MAX_FREE_SAT_PREVIEWS) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          if (typeof toast === "function") {
-            toast("انتهت الـ 5 معاينات المجانية للقمر الصناعي — اشترك في PRO للمعاينة غير المحدودة", "warn");
-          }
-          if (typeof window.showPro === "function") window.showPro("lock");
-          return;
-        }
-
-        const newUsed = incrementSatUsesCount();
-        const rem = Math.max(0, MAX_FREE_SAT_PREVIEWS - newUsed);
-        if (typeof toast === "function") {
-          toast(`تم استخدام معاينة القمر الصناعي (${newUsed} من ${MAX_FREE_SAT_PREVIEWS}) — متبقي ${rem} مرات مجانية`, "info");
-        }
-        setTimeout(updateSatelliteButtonCounter, 150);
-      },
-      true
-    );
-  }
-
-  /* ============================================================================
-     4. نافذة فيديو شرح استخدام الأداة
+     نافذة فيديو شرح استخدام الأداة
      ============================================================================ */
   function getTutorialStorageKey() {
     return TUTORIAL_SEEN_PREFIX + (currentUid || "guest");
@@ -542,13 +212,14 @@
     try {
       localStorage.setItem(getTutorialStorageKey(), "1");
     } catch (_) {}
+
     if (currentUid) {
       const db = getDb();
       if (db) {
-        db.collection("users")
-          .doc(currentUid)
-          .set({ excelTutorialSeenV1: true, excelTutorialSeenAt: Date.now() }, { merge: true })
-          .catch(() => {});
+        db.collection("users").doc(currentUid).set(
+          { excelTutorialSeenV1: true, excelTutorialSeenAt: Date.now() },
+          { merge: true }
+        ).catch(() => {});
       }
     }
   }
@@ -614,10 +285,12 @@
     `;
 
     document.body.appendChild(overlay);
+
     const closeAndDismiss = () => {
       markTutorialSeen();
       overlay.remove();
     };
+
     document.getElementById("gdCancelTutorialBtn").onclick = closeAndDismiss;
     document.getElementById("gdCloseTutorialTopX").onclick = closeAndDismiss;
   }
@@ -638,20 +311,422 @@
   }
 
   /* ============================================================================
-     5. اكتشاف حالة المستخدم ومزامنة الإعدادات من الخادم
+     معاينة القمر الصناعي في لوحة الكاد: 5 مرات مجانية فقط لغير مشتركي PRO
      ============================================================================ */
-  async function syncRemoteConfig() {
+  function getSatUsesCount() {
+    const key = `${SAT_USES_KEY}_${currentUid || "guest"}`;
+    return parseInt(localStorage.getItem(key) || "0", 10) || 0;
+  }
+
+  function incrementSatUsesCount() {
+    const key = `${SAT_USES_KEY}_${currentUid || "guest"}`;
+    const next = getSatUsesCount() + 1;
+    localStorage.setItem(key, String(next));
+
+    if (currentUid) {
+      const db = getDb();
+      if (db) {
+        db.collection("users").doc(currentUid).set({ satPreviewUsesV1: next }, { merge: true }).catch(() => {});
+      }
+    }
+    return next;
+  }
+
+  function updateSatelliteButtonCounter() {
+    const satBtn = document.getElementById("gdSatPreviewToggleBtn");
+    if (!satBtn) return;
+
+    const state = permissionsMap["excel_sat_preview"] || "free";
+    const isAdmin = userTier === "admin" || sessionStorage.getItem("gd_role") === "admin";
+    const hasPro = checkPlatformProStatus();
+
+    if (state === "off" && !isAdmin) {
+      satBtn.style.display = "none";
+      return;
+    }
+    satBtn.style.display = "";
+
+    if ((satBtn.textContent || "").includes("العودة")) return;
+
+    if (isAdmin || hasPro) {
+      satBtn.textContent = "معاينة القمر الصناعي";
+      return;
+    }
+
+    if (state === "pro") {
+      satBtn.textContent = "معاينة القمر الصناعي (PRO)";
+      return;
+    }
+
+    const used = getSatUsesCount();
+    const rem = Math.max(0, MAX_FREE_SAT_PREVIEWS - used);
+    satBtn.textContent = `معاينة القمر الصناعي (${rem}/${MAX_FREE_SAT_PREVIEWS} مجانية)`;
+  }
+
+  /* ============================================================================
+     إدارة الصلاحيات وفترة التجربة (يومين = 48 ساعة)
+     ============================================================================ */
+  function loadLocalData() {
+    try {
+      const unified = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "{}") || {};
+      managedTools.forEach(t => {
+        const raw = unified["t:" + t.id] || legacy[t.id] || t.defaultTier;
+        permissionsMap[t.id] = normalizeState(raw, t.defaultTier);
+      });
+    } catch (_) {
+      managedTools.forEach(t => {
+        permissionsMap[t.id] = t.defaultTier;
+      });
+    }
+
+    try {
+      userTrialsMap = JSON.parse(localStorage.getItem(TRIAL_LOCAL_KEY) || "{}");
+    } catch (_) {
+      userTrialsMap = {};
+    }
+  }
+
+  async function syncTrialsFromCloud(uid) {
+    if (!uid) return;
+    const db = getDb();
+    if (!db) return;
+
+    try {
+      const snap = await db.collection("users").doc(uid).collection("tool_trials").get();
+      if (!snap.empty) {
+        snap.docs.forEach(doc => {
+          const d = doc.data();
+          if (d && d.startedAt) {
+            const started = Number(d.startedAt);
+            const localStart = Number(userTrialsMap[doc.id] || 0);
+            userTrialsMap[doc.id] = localStart ? Math.min(localStart, started) : started;
+          }
+        });
+        localStorage.setItem(TRIAL_LOCAL_KEY, JSON.stringify(userTrialsMap));
+      }
+    } catch (_) {}
+  }
+
+  function getOrStartToolTrial(toolId) {
+    if (isLegacyBeforeNov23()) {
+      return { active: false, remainingText: "" };
+    }
+
+    const now = Date.now();
+    let startedAt = Number(userTrialsMap[toolId] || 0);
+
+    if (!startedAt) {
+      startedAt = userCreatedAtMs >= CUTOFF_NOV_23_MS ? userCreatedAtMs : now;
+      userTrialsMap[toolId] = startedAt;
+      localStorage.setItem(TRIAL_LOCAL_KEY, JSON.stringify(userTrialsMap));
+
+      if (currentUid) {
+        const db = getDb();
+        if (db) {
+          db.collection("users").doc(currentUid).collection("tool_trials").doc(toolId).set(
+            { startedAt, expiresAt: startedAt + TWO_DAYS_MS },
+            { merge: true }
+          ).catch(() => {});
+        }
+      }
+    }
+
+    const remainingMs = (startedAt + TWO_DAYS_MS) - now;
+    if (remainingMs <= 0) {
+      return { active: false, remainingText: "" };
+    }
+
+    const remDays = Math.floor(remainingMs / (24 * 60 * 60 * 1000));
+    const remHours = Math.floor((remainingMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    const remainingText = remDays > 0
+      ? `متبقي ${remDays} يوم و ${remHours} ساعة`
+      : `متبقي ${Math.max(1, remHours)} ساعة`;
+
+    return { active: true, remainingText };
+  }
+
+  async function syncPermissionsFromCloud() {
+    loadLocalData();
+
+    // قراءة الإعدادات الموحدة من الخادم (/config)
     try {
       const r = await fetch((window.GEO_API || "") + "/config");
       if (r.ok) {
         const j = await r.json();
         if (j && j.cfg) {
-          ctlMap = Object.assign({}, ctlMap, j.cfg);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(ctlMap));
+          managedTools.forEach(t => {
+            if (j.cfg["t:" + t.id]) {
+              permissionsMap[t.id] = normalizeState(j.cfg["t:" + t.id], t.defaultTier);
+            }
+          });
         }
       }
     } catch (_) {}
-    enforceAllToolsAndBadges(true);
+
+    const db = getDb();
+    if (db) {
+      try {
+        const snap = await db.collection("geodev_config").doc("tools_permissions_v2").get();
+        if (snap.exists && snap.data()) {
+          const cloudData = snap.data();
+          managedTools.forEach(t => {
+            if (cloudData[t.id] && !permissionsMap[t.id]) {
+              permissionsMap[t.id] = normalizeState(cloudData[t.id], t.defaultTier);
+            }
+          });
+        }
+      } catch (_) {}
+    }
+
+    renderAdminCustomToolsPanel();
+    enforceToolPermissions(true);
+  }
+
+  /* ============================================================================
+     دمج الأدوات داخل بوكس «التحكم في الأدوات والأقسام» العلوي (#gdCtl) بدون PLUS
+     ============================================================================ */
+  function renderAdminCustomToolsPanel() {
+    // إزالة أي صندوق سفلي مكرر إن وجد
+    const oldBottomBox = document.getElementById("gdAdminAddedToolsBox");
+    if (oldBottomBox) oldBottomBox.remove();
+
+    const gdCtl = document.getElementById("gdCtl");
+    if (!gdCtl) return;
+
+    const saveBtn = gdCtl.querySelector("button[onclick*='saveCtl']");
+    if (!saveBtn) return;
+
+    // تجميع الأدوات حسب الفئة وإدراجها داخل البوكس العلوي الموحد
+    const categories = [...new Set(managedTools.map(t => t.category))];
+    categories.forEach((catName, idx) => {
+      const blockId = `gdUnifiedCtlCategory_${idx}`;
+      if (document.getElementById(blockId)) return;
+
+      const catTools = managedTools.filter(t => t.category === catName);
+      const wrap = document.createElement("div");
+      wrap.id = blockId;
+      wrap.style.marginTop = "10px";
+
+      wrap.innerHTML =
+        `<b>${catName}</b>` +
+        catTools.map(tool => {
+          const cur = permissionsMap[tool.id] || tool.defaultTier;
+          return `
+            <div class="ctl-row">
+              <label>${tool.name}</label>
+              <select data-ctl="t:${tool.id}" data-gd-tool-tier-select="${tool.id}">
+                <option value="free" ${cur === "free" ? "selected" : ""}>مجاني</option>
+                <option value="pro" ${cur === "pro" ? "selected" : ""}>PRO</option>
+                <option value="off" ${cur === "off" ? "selected" : ""}>مقفول</option>
+              </select>
+            </div>
+          `;
+        }).join("");
+
+      saveBtn.insertAdjacentElement("beforebegin", wrap);
+    });
+
+    // ربط زر الحفظ العلوي saveCtl لحفظ هذه الأدوات ونشرها لجميع المستخدمين
+    if (!window._gdUnifiedCtlSaveBound && typeof window.saveCtl === "function") {
+      window._gdUnifiedCtlSaveBound = true;
+      const origSaveCtl = window.saveCtl;
+      window.saveCtl = async function () {
+        await origSaveCtl.apply(this, arguments);
+        const cfgObj = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+        managedTools.forEach(t => {
+          const sel = document.querySelector(`[data-gd-tool-tier-select="${t.id}"]`);
+          const val = sel ? sel.value : (permissionsMap[t.id] || t.defaultTier);
+          permissionsMap[t.id] = val;
+          cfgObj["t:" + t.id] = val;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfgObj));
+        localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(permissionsMap));
+        enforceToolPermissions(true);
+
+        const db = getDb();
+        if (db) {
+          db.collection("geodev_config").doc("tools_permissions_v2").set(
+            { ...permissionsMap, updatedAt: Date.now() },
+            { merge: true }
+          ).catch(() => {});
+        }
+      };
+    }
+  }
+
+  function hasDirectSubscriptionAccess(requiredTier) {
+    if (userTier === "admin") return true;
+    if (requiredTier === "free") return true;
+
+    if (checkPlatformProStatus()) {
+      userTier = "pro";
+      return true;
+    }
+
+    if (requiredTier === "pro") return userTier === "pro";
+    return false;
+  }
+
+  function applyProBadge(el, reqTier) {
+    if (!el) return;
+    el.style.position = "relative";
+    const existing = el.querySelector(".gd-unified-pro-badge");
+    if (reqTier === "pro") {
+      if (!existing) {
+        const badge = document.createElement("span");
+        badge.className = "pro-b gd-unified-pro-badge";
+        badge.textContent = "PRO";
+        el.prepend(badge);
+      }
+    } else if (existing) {
+      existing.remove();
+    }
+  }
+
+  function enforceToolPermissions(forceRefresh = false) {
+    injectRewatchTutorialButton();
+    updateSatelliteButtonCounter();
+
+    const isAdmin = userTier === "admin" || sessionStorage.getItem("gd_role") === "admin";
+    const hasPro = checkPlatformProStatus();
+    const displayName = currentUserName || resolveUserDisplayName(null);
+
+    managedTools.forEach(tool => {
+      const reqTier = permissionsMap[tool.id] || tool.defaultTier;
+
+      // 1. كروت قسم المساحة المطابقة بالاسم
+      if (tool.cardMatch) {
+        const cards = Array.from(document.querySelectorAll("#surveyGrid .dash-card, #s-survey .dash-card"));
+        cards.forEach(card => {
+          if (!(card.textContent || "").includes(tool.cardMatch)) return;
+
+          if (reqTier === "off" && !isAdmin) {
+            card.style.display = "none";
+            return;
+          }
+          card.style.display = "";
+          applyProBadge(card, reqTier);
+
+          if (reqTier === "pro" && !hasPro && !isAdmin && !card.dataset.gdProCardGate) {
+            card.dataset.gdProCardGate = "1";
+            card.addEventListener("click", e => {
+              if ((permissionsMap[tool.id] || tool.defaultTier) === "pro" && !checkPlatformProStatus()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (typeof window.showPro === "function") window.showPro("lock");
+              }
+            }, true);
+          }
+        });
+      }
+
+      // 2. المحطات والأقسام المحددة بالـ selector
+      if (!tool.selector || tool.id === "excel_sat_preview") return;
+
+      const targets = document.querySelectorAll(tool.selector);
+      targets.forEach(el => {
+        const lockId = `gdToolLockOverlay_${tool.id}`;
+        const trialBannerId = `gdToolTrialBanner_${tool.id}`;
+        const existingOverlay = el.querySelector(`#${lockId}`);
+        const existingBanner = el.querySelector(`#${trialBannerId}`);
+
+        if (reqTier === "off" && !isAdmin) {
+          el.style.display = "none";
+          return;
+        }
+
+        el.style.display = "";
+        applyProBadge(el, reqTier);
+
+        if (!currentUid || hasDirectSubscriptionAccess(reqTier)) {
+          if (existingOverlay) existingOverlay.remove();
+          if (existingBanner) existingBanner.remove();
+          return;
+        }
+
+        const trial = getOrStartToolTrial(tool.id);
+        const stateSig = `${reqTier}_${trial.active ? "trial2d" : "locked"}_${userTier}_${displayName}`;
+        if (!forceRefresh && el.dataset.gdAppliedTier === stateSig) return;
+        el.dataset.gdAppliedTier = stateSig;
+
+        if (trial.active) {
+          if (existingOverlay) existingOverlay.remove();
+
+          let banner = existingBanner;
+          if (!banner) {
+            banner = document.createElement("div");
+            banner.id = trialBannerId;
+            banner.style.cssText = `
+              direction: rtl; text-align: right;
+              background: linear-gradient(135deg, rgba(224, 159, 36, 0.18), rgba(180, 83, 9, 0.25));
+              border: 1.5px solid #e09f24; border-radius: 12px;
+              padding: 10px 14px; margin-bottom: 12px;
+              display: flex; align-items: center; justify-content: space-between;
+              flex-wrap: wrap; gap: 8px; color: #fef3c7; font-size: 13px;
+            `;
+            el.prepend(banner);
+          }
+
+          banner.innerHTML = `
+            <div>
+              <strong style="color:#fbbf24;">أهلاً ${displayName} — معاك يومين تجربة مجانية (${trial.remainingText})</strong>
+              <div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;">
+                استمتع بكافة المميزات مجاناً الآن — بعد انتهاء اليومين تتطلب الأداة الاشتراك في <b>باقة PRO</b>.
+              </div>
+            </div>
+            <a href="https://wa.me/201015912371?text=${encodeURIComponent("مرحباً م. أحمد، أنا " + displayName + " (" + currentUserEmail + ") وأريد الاشتراك في باقة PRO على منصة GeoDev")}"
+               target="_blank" rel="noopener noreferrer"
+               style="padding:7px 13px;border-radius:9px;background:#e09f24;color:#141210;font-weight:900;font-size:12px;text-decoration:none;white-space:nowrap;">
+              ترقية الحساب الآن
+            </a>
+          `;
+        } else {
+          if (existingBanner) existingBanner.remove();
+          el.style.position = "relative";
+          el.style.minHeight = "270px";
+
+          if (existingOverlay) existingOverlay.remove();
+
+          const overlay = document.createElement("div");
+          overlay.id = lockId;
+          overlay.style.cssText = `
+            position: absolute; inset: 0; z-index: 50;
+            background: rgba(15, 14, 12, 0.95); backdrop-filter: blur(7px);
+            border-radius: inherit; border: 2px solid #e09f24;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center;
+            padding: 22px 16px; color: #f5f5f4;
+          `;
+          overlay.innerHTML = `
+            <div style="display:inline-block;background:rgba(224,159,36,0.16);border:1.5px solid #e09f24;color:#fbbf24;font-size:12px;font-weight:900;padding:4px 14px;border-radius:999px;margin-bottom:10px;">
+              الحساب: ${displayName}
+            </div>
+            <div style="font-size:13px;font-weight:900;color:#f87171;margin-bottom:5px;">
+              انتهت الفترة التجريبية المجانية لحسابك
+            </div>
+            <h4 style="margin:0 0 8px;font-size:17px;font-weight:900;color:#fbbf24;">
+              أداة «${tool.name}» متاحة لمشتركي باقة PRO
+            </h4>
+            <p style="margin:0 0 16px;font-size:13px;color:#d6d3d1;max-width:390px;line-height:1.7;">
+              مرحباً <b>${displayName}</b>، للاستمرار في استخدام هذه الأداة وجميع أدوات المكتب الفني والمساحة، يرجى تفعيل اشتراكك في <b>باقة PRO</b> الآن:
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:9px;justify-content:center;">
+              <a href="https://wa.me/201015912371?text=${encodeURIComponent("مرحباً م. أحمد، أنا " + displayName + " (" + currentUserEmail + ") وأريد تفعيل اشتراك باقة PRO على منصة GeoDev")}"
+                 target="_blank" rel="noopener noreferrer"
+                 style="padding:11px 22px;border-radius:11px;background:linear-gradient(135deg,#e09f24,#b45309);color:#141210;font-weight:900;font-size:13.5px;text-decoration:none;">
+                تفعيل باقة PRO عبر واتساب
+              </a>
+              <button type="button" onclick="if(typeof showPro==='function')showPro('lock');"
+                style="padding:11px 16px;border-radius:11px;border:1.5px solid #e09f24;background:#292524;color:#fbbf24;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;">
+                إدخال كود تفعيل
+              </button>
+            </div>
+          `;
+          el.appendChild(overlay);
+        }
+      });
+    });
   }
 
   async function detectCurrentUserTier(user) {
@@ -662,21 +737,26 @@
       userTier = "free";
       userCreatedAtMs = 0;
       currentUserName = "";
-      enforceAllToolsAndBadges(true);
+      enforceToolPermissions(true);
       setTimeout(() => openToolTutorialModal(false), 600);
       return;
     }
 
-    const authCreationMs =
-      user.metadata && user.metadata.creationTime ? parseTimestampMs(user.metadata.creationTime) : 0;
+    const authCreationMs = user.metadata && user.metadata.creationTime
+      ? parseTimestampMs(user.metadata.creationTime)
+      : 0;
+
     userCreatedAtMs = authCreationMs;
     currentUserName = resolveUserDisplayName(user);
+
+    await syncTrialsFromCloud(user.uid);
 
     const db = getDb();
     if (db) {
       try {
         const snap = await db.collection("users").doc(user.uid).get();
         const data = snap.exists ? snap.data() : {};
+
         currentUserName = resolveUserDisplayName(user, data);
 
         const docCreatedMs = parseTimestampMs(data.created || data.createdAt || data.registeredAt);
@@ -717,33 +797,96 @@
       userTier = "pro";
     }
 
-    enforceAllToolsAndBadges(true);
+    enforceToolPermissions(true);
     setTimeout(() => openToolTutorialModal(false), 650);
   }
 
-  function init() {
-    loadCtlMap();
-    installSatellitePreviewGate();
-    hookUnifiedSaveCtl();
-
-    const obs = new MutationObserver(() => {
-      hookUnifiedSaveCtl();
-      enforceAllToolsAndBadges(false);
+  function bindEvents() {
+    document.addEventListener("change", e => {
+      const sel = e.target.closest("[data-gd-tool-tier-select]");
+      if (sel) {
+        const toolId = sel.dataset.gdToolTierSelect;
+        permissionsMap[toolId] = sel.value;
+        enforceToolPermissions(true);
+      }
     });
-    if (document.body) {
-      obs.observe(document.body, { childList: true, subtree: true });
-    }
 
+    // قيد معاينة القمر الصناعي في لوحة الكاد: 5 مرات مجانية فقط
+    document.addEventListener("click", e => {
+      const satBtn = e.target.closest("#gdSatPreviewToggleBtn");
+      if (satBtn) {
+        if ((satBtn.textContent || "").includes("العودة")) {
+          setTimeout(updateSatelliteButtonCounter, 100);
+          return;
+        }
+
+        const isAdmin = userTier === "admin" || sessionStorage.getItem("gd_role") === "admin";
+        const hasPro = checkPlatformProStatus();
+        if (isAdmin || hasPro) return;
+
+        const state = permissionsMap["excel_sat_preview"] || "free";
+        if (state === "off") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (typeof toast === "function") toast("معاينة القمر الصناعي مقفولة حالياً من الإدارة", "warn");
+          return;
+        }
+        if (state === "pro") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (typeof window.showPro === "function") window.showPro("lock");
+          return;
+        }
+
+        const used = getSatUsesCount();
+        if (used >= MAX_FREE_SAT_PREVIEWS) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (typeof toast === "function") {
+            toast("انتهت الـ 5 معاينات المجانية للقمر الصناعي — اشترك في PRO للمعاينة غير المحدودة", "warn");
+          }
+          if (typeof window.showPro === "function") window.showPro("lock");
+          return;
+        }
+
+        const newUsed = incrementSatUsesCount();
+        const rem = Math.max(0, MAX_FREE_SAT_PREVIEWS - newUsed);
+        if (typeof toast === "function") {
+          toast(`تم استخدام معاينة القمر الصناعي (${newUsed} من ${MAX_FREE_SAT_PREVIEWS}) — متبقي ${rem} مرات مجانية`, "info");
+        }
+        setTimeout(updateSatelliteButtonCounter, 150);
+        return;
+      }
+
+      if (e.target.closest("nav button, [data-t]")) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          renderAdminCustomToolsPanel();
+          enforceToolPermissions(true);
+          const survSec = document.getElementById("s-survey") || document.getElementById("s-surv");
+          if (survSec && survSec.offsetParent !== null) {
+            openToolTutorialModal(false);
+          }
+        }, 300);
+      }
+    }, true);
+  }
+
+  function init() {
+    loadLocalData();
+    bindEvents();
     setTimeout(() => {
-      syncRemoteConfig();
-      enforceAllToolsAndBadges(true);
-    }, 600);
+      renderAdminCustomToolsPanel();
+      enforceToolPermissions(true);
+    }, 550);
 
     const checkFb = setInterval(() => {
       if (window.firebase && firebase.apps && firebase.apps.length) {
         clearInterval(checkFb);
+        syncPermissionsFromCloud();
         firebase.auth().onAuthStateChanged(user => {
           detectCurrentUserTier(user);
+          renderAdminCustomToolsPanel();
         });
       }
     }, 500);
@@ -754,7 +897,7 @@
       syncAttempts++;
       if (currentUid && userTier === "free" && checkPlatformProStatus()) {
         userTier = "pro";
-        enforceAllToolsAndBadges(true);
+        enforceToolPermissions(true);
       }
       if (syncAttempts >= 15) clearInterval(proSyncTimer);
     }, 1000);
@@ -764,5 +907,17 @@
     document.addEventListener("DOMContentLoaded", init);
   } else {
     init();
+  }
+
+  const _origMe = window.me;
+  if (typeof _origMe === "function") {
+    window.me = function () {
+      const u = _origMe.apply(this, arguments);
+      if (u && u.trialEnd && u.created) {
+        const maxTwoDays = Number(u.created) + TWO_DAYS_MS;
+        if (u.trialEnd > maxTwoDays) u.trialEnd = maxTwoDays;
+      }
+      return u;
+    };
   }
 })();
