@@ -2896,6 +2896,206 @@ opacity: 0.82;
     );
   }
 
+  function getExcelToolAdminState() {
+    try {
+      const unified = JSON.parse(localStorage.getItem("gd_ctl") || "{}") || {};
+      const legacy = JSON.parse(localStorage.getItem("gd_custom_tools_permissions_v2") || "{}") || {};
+      const raw = unified["t:ai_survey_excel"] || legacy["ai_survey_excel"] || "pro";
+      if (raw === "plus") return "pro";
+      if (raw === "locked") return "off";
+      return raw;
+    } catch (_) {
+      return "pro";
+    }
+  }
+
+  function hasActiveProOrAdmin() {
+    try {
+      if (sessionStorage.getItem("gd_role") === "admin") return true;
+      if (typeof window.isAdm === "function" && window.isAdm()) return true;
+      if (typeof window.isPro === "function" && window.isPro()) return true;
+      if (typeof window.proLeft === "function" && window.proLeft() > 0) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  // فتح شاشة محطة الإكسيل أو إظهار رسالة انتهاء الفترة المجانية وتفعيل الكود
+  window.openAiExcelStation = function () {
+    const state = getExcelToolAdminState();
+    const isAdmin = sessionStorage.getItem("gd_role") === "admin";
+
+    if (state === "off" && !isAdmin) {
+      if (typeof window.toast === "function") window.toast("هذه الأداة مغلقة حالياً من الإدارة", "warn");
+      return;
+    }
+
+    if (state === "pro" && !hasActiveProOrAdmin()) {
+      if (typeof window.showPro === "function") {
+        window.showPro("lock");
+      } else {
+        openAuthRequiredModal("استخدام محطة إكسيل المساحة الذكية (PRO)");
+      }
+      return;
+    }
+
+    const modal = document.getElementById("modal-ai-excel");
+    if (modal) {
+      modal.classList.add("on");
+      setTimeout(() => {
+        drawCadPreview();
+      }, 120);
+    }
+  };
+
+  function ensureExcelFeaturedCardAndModal() {
+    // 1. حقن تنسيقات الكارت الكبير (بحجم أيقونتين) والشارات العلوية
+    if (!document.getElementById("gdExcelFeaturedCardStyles")) {
+      const st = document.createElement("style");
+      st.id = "gdExcelFeaturedCardStyles";
+      st.textContent = `
+        #gdExcelFeaturedDashCard {
+          grid-column: 1 / -1;
+          background: linear-gradient(135deg, rgba(224, 159, 36, 0.16), rgba(2, 132, 199, 0.12)), var(--cd);
+          border: 2px solid #e09f24;
+          border-radius: 16px;
+          padding: 18px 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          cursor: pointer;
+          position: relative;
+          transition: transform .22s ease, box-shadow .22s ease;
+          box-shadow: 0 8px 24px rgba(224, 159, 36, 0.14);
+        }
+        @media (min-width: 600px) {
+          #gdExcelFeaturedDashCard {
+            grid-column: span 2;
+          }
+        }
+        #gdExcelFeaturedDashCard:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 12px 30px rgba(224, 159, 36, 0.25);
+        }
+        .gd-ex-feat-badges {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .gd-ex-badge-new {
+          background: linear-gradient(135deg, #16a34a, #15803d);
+          color: #ffffff;
+          font-size: 10.5px;
+          font-weight: 900;
+          padding: 3px 10px;
+          border-radius: 999px;
+        }
+        .gd-ex-badge-popular {
+          background: linear-gradient(135deg, #0284c7, #1d4ed8);
+          color: #ffffff;
+          font-size: 10.5px;
+          font-weight: 900;
+          padding: 3px 10px;
+          border-radius: 999px;
+        }
+        .gd-ex-badge-pro {
+          background: linear-gradient(135deg, #f59e0b, #ef4444);
+          color: #ffffff;
+          font-size: 10.5px;
+          font-weight: 900;
+          padding: 3px 10px;
+          border-radius: 999px;
+          margin-right: auto;
+        }
+        .gd-ex-feat-main {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+        }
+        .gd-ex-feat-icon {
+          width: 62px;
+          height: 62px;
+          border-radius: 15px;
+          background: linear-gradient(135deg, rgba(224, 159, 36, 0.24), rgba(2, 132, 199, 0.2));
+          border: 1.5px solid #e09f24;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #fbbf24;
+          flex-shrink: 0;
+        }
+        .gd-ex-feat-title {
+          font-size: 16px;
+          font-weight: 900;
+          color: #fbbf24;
+          margin-bottom: 3px;
+        }
+        .gd-ex-feat-sub {
+          font-size: 12px;
+          color: var(--mt);
+          line-height: 1.55;
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    // 2. إنشاء النافذة المنبثقة الكاملة لمحطة الإكسيل (#modal-ai-excel)
+    let modal = document.getElementById("modal-ai-excel");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "modal-ai-excel";
+      modal.className = "tool-modal";
+      modal.innerHTML = `
+        <div class="tool-content" style="max-width:1020px;width:100%;">
+          <div class="tool-header">
+            <h3 style="color:#fbbf24;">محطة إكسيل المساحة الذكية (Survey &amp; GIS Excel)</h3>
+            <button type="button" class="close-btn" onclick="document.getElementById('modal-ai-excel').classList.remove('on')">✕</button>
+          </div>
+          <div class="tool-body" id="gdAiExcelModalBody" style="padding:10px;"></div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    // 3. حقن الكارت الكبير في أعلى شبكة أدوات المساحة (#surveyGrid)
+    const surveyGrid = document.getElementById("surveyGrid");
+    if (surveyGrid) {
+      const state = getExcelToolAdminState();
+      const isAdmin = sessionStorage.getItem("gd_role") === "admin";
+      let card = document.getElementById("gdExcelFeaturedDashCard");
+
+      if (state === "off" && !isAdmin) {
+        if (card) card.remove();
+      } else {
+        if (!card) {
+          card = document.createElement("div");
+          card.id = "gdExcelFeaturedDashCard";
+          card.onclick = () => window.openAiExcelStation();
+          surveyGrid.prepend(card);
+        }
+        card.innerHTML = `
+          <div class="gd-ex-feat-badges">
+            <span class="gd-ex-badge-new">جديد</span>
+            <span class="gd-ex-badge-popular">الأكثر استخداماً</span>
+            ${state === "pro" ? `<span class="gd-ex-badge-pro">PRO</span>` : ""}
+          </div>
+          <div class="gd-ex-feat-main">
+            <div class="gd-ex-feat-icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>
+              </svg>
+            </div>
+            <div class="dash-text">
+              <b class="gd-ex-feat-title">جرّب الآن أداة الإكسيل الجديدة</b>
+              <span class="gd-ex-feat-sub">محطة إكسيل المساحة والـ GIS — استيراد وتصدير Civil 3D و AutoCAD، معاينة القمر الصناعي، وحساب كميات السطحين</span>
+            </div>
+            <div class="dash-arrow" style="color:#fbbf24;font-weight:900;">❮</div>
+          </div>
+        `;
+      }
+    }
+  }
+
   function mountAIExcelStudio() {
     const logged = checkAuthState();
 
@@ -2903,21 +3103,23 @@ opacity: 0.82;
     if (logged && oldGuestBanner) oldGuestBanner.remove();
 
     if (logged) {
-      const targetSec = findSurveyingSection();
-      if (!targetSec) return;
+      ensureExcelFeaturedCardAndModal();
+      const modalBody = document.getElementById("gdAiExcelModalBody");
+      if (!modalBody) return;
 
       let container = document.getElementById("gdAiExcelStudio");
       if (!container) {
         container = document.createElement("div");
         container.id = "gdAiExcelStudio";
         container.dataset.theme = currentTheme;
+        container.style.margin = "0 auto";
       }
-      if (container.parentElement !== targetSec) {
+      if (container.parentElement !== modalBody) {
         container.innerHTML = renderStudioHTML();
-        targetSec.prepend(container);
+        modalBody.innerHTML = "";
+        modalBody.appendChild(container);
         renderExcelTable();
         bindCanvasInteractions();
-        setTimeout(drawCadPreview, 80);
       }
       return;
     }
@@ -2958,7 +3160,11 @@ opacity: 0.82;
 
   function bindEvents() {
     document.addEventListener("click", e => {
-      // زر تبديل تلوين المناسيب المتدرج
+      // إعادة رسم الكارت الكبير عند التنقل لقسم المساحة
+      if (e.target.closest("nav button[data-t='survey']")) {
+        setTimeout(ensureExcelFeaturedCardAndModal, 120);
+      }
+
       const elevBtn = e.target.closest("#gdToggleElevColorBtn");
       if (elevBtn) {
         elevationColorMode = !elevationColorMode;
@@ -2971,13 +3177,11 @@ opacity: 0.82;
         return;
       }
 
-      // فتح نافذة تصدير التقرير الرسمي
       if (e.target.closest("#gdOpenOfficialReportBtn") || e.target.closest("#gdExportReportHubBtn")) {
         openOfficialReportModal();
         return;
       }
 
-      // تشغيل حساب مقارنة التصميم بالرفع الجديد
       if (e.target.closest("#gdRunAsBuiltCalcBtn")) {
         if (!designRows.length) {
           showExcelLog("ارفع ملف نقاط التصميم (القديمة) أولاً للمقارنة.", "warn");
