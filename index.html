@@ -3060,7 +3060,7 @@ W('proLeft', o => {
   if (m && m.proUntil > Date.now()) return m.proUntil - Date.now();
   if (!ALLOW_TRIAL) return 0;
 
-  const CUTOFF = new Date("2026-11-23T00:00:00+02:00").getTime();
+  const CUTOFF = new Date("2026-12-16T00:00:00+02:00").getTime();
   const TWO_DAYS = 2 * 864e5;
   let created = m && m.created ? Number(m.created) : 0;
 
