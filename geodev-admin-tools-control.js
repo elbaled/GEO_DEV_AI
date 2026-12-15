@@ -21,7 +21,7 @@
   const TUTORIAL_VIDEO_ID = "JrYV7iNl66I";
   const TUTORIAL_VIDEO_URL = "https://youtu.be/JrYV7iNl66I?si=w-bQyCGmFcvzyjpf";
 
-  const CUTOFF_NOV_23_MS = new Date("2026-11-23T00:00:00+02:00").getTime();
+  const CUTOFF_NOV_23_MS = new Date("2026-12-16T00:00:00+02:00").getTime();
   const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000; // يومين (48 ساعة) فقط
   const MAX_FREE_SAT_PREVIEWS = 5;
 
