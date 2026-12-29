@@ -1,10 +1,10 @@
 /* ============================================================================
-   GeoDev Student Plan & Activation Codes (V1.0)
-   - يضيف باقة STUDENT بجانب PRO و TRIAL
-   - إصدار أكواد طلابية (STU-XXXX-XXXX) من لوحة الإدارة (مدة محددة أو مخصصة)
-   - تفعيل الكود تلقائياً من نفس خانة تفعيل الأكواد (proCode / pfCode) أو زر تفعيل مخصص
-   - إظهار شارة STUDENT في الهيدر العلوي والقائمة الجانبية والملف الشخصي مع عداد المدة
-   - عرض وتصفية جميع حسابات الطلاب في لوحة الإدارة + منح/إلغاء STUDENT مباشرة
+   GeoDev Student Plan & Activation Codes (V1.2 — Clean, No Flicker)
+   - إصدار أكواد طلابية (STU-XXXX-XXXX) من لوحة الإدارة
+   - تفعيل الكود تلقائياً من نفس خانة تفعيل الأكواد (proCode / pfCode)
+   - متوافق بالكامل مع geodev-plan-core.js (لا يكرر المؤقت ولا يعدل الشارة فوق)
+   - يحفظ resetEpoch و reActivatedAt عند التفعيل حتى يعمل بعد التصفير
+   - يعرض ويدير جميع حسابات الطلاب في لوحة الإدارة + إلغاء/نسخ/حذف
    ============================================================================ */
 (function () {
   "use strict";
@@ -55,17 +55,9 @@
     else alert(msg);
   }
 
-  function formatCountdown(ms) {
-    const s = Math.max(0, (ms / 1000) | 0);
-    const d = (s / 86400) | 0;
-    const h = ((s % 86400) / 3600) | 0;
-    const m = ((s % 3600) / 60) | 0;
-    return d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m ${s % 60}s` : `${m}m ${s % 60}s`;
-  }
-
   function loadLocalStudentCache() {
     try {
-      const em = (sessionStorage.getItem("gd_email") || "").toLowerCase();
+      const em = String((currentUser && currentUser.email) || sessionStorage.getItem("gd_email") || "").toLowerCase();
       if (!em) return 0;
       const cache = JSON.parse(localStorage.getItem(STUDENT_CACHE_KEY) || "{}");
       return Number(cache[em] || 0);
@@ -93,13 +85,23 @@
     return Math.max(studentUntilMs, loadLocalStudentCache());
   }
 
+  // إتاحة الدوال لملف geodev-plan-core.js
+  window.isGDStudentActive = isStudentActive;
+  window.getGDStudentUntil = getActiveStudentUntil;
+
   function generateStudentCode() {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const part = len => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     return `STU-${part(4)}-${part(4)}`;
   }
 
-  /* ---------- 1. تنسيقات شارة STUDENT ---------- */
+  function triggerCoreBadgeSync() {
+    if (typeof window.GDSyncUnifiedBadges === "function") {
+      window.GDSyncUnifiedBadges();
+    }
+  }
+
+  /* ---------- 1. تنسيقات بطاقة إدارة الطلاب ---------- */
   function injectStyles() {
     if (document.getElementById("gdStudentPlanStyles")) return;
     const st = document.createElement("style");
@@ -178,63 +180,11 @@
     document.head.appendChild(st);
   }
 
-  /* ---------- 2. تحديث الشارة العلوية والعداد ---------- */
-  function updateStudentBadgesAndTimer() {
-    if (!isStudentActive()) return;
+  /* ---------- 2. اعتراض redeem() فقط لتفعيل أكواد STU-XXXX-XXXX ---------- */
+  function hookRedeemOnly() {
+    if (window._gdStudentRedeemHooked) return;
+    window._gdStudentRedeemHooked = true;
 
-    const until = getActiveStudentUntil();
-    const remMs = until - Date.now();
-    const cdStr = formatCountdown(remMs);
-
-    ["planBadge", "dPlan", "pfPlan"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.textContent = "STUDENT";
-        el.className = "plan-b student";
-      }
-    });
-
-    ["gdCd", "dCd", "pfCd"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.textContent = cdStr;
-        el.style.color = "#38bdf8";
-      }
-    });
-
-    const pfEnd = document.getElementById("pfEnd");
-    if (pfEnd) {
-      pfEnd.textContent = "حساب STUDENT فعّال — ينتهي في: " + new Date(until).toLocaleString("ar-EG");
-    }
-  }
-
-  /* ---------- 3. دمج STUDENT مع دوال الصلاحيات proLeft / isPro / refreshUI ---------- */
-  function hookPlanFunctions() {
-    if (window._gdStudentHooksApplied) return;
-    window._gdStudentHooksApplied = true;
-
-    const origProLeft = window.proLeft;
-    window.proLeft = function () {
-      if (typeof window.isAdm === "function" && window.isAdm()) return 1e12;
-      if (isStudentActive()) {
-        return Math.max(0, getActiveStudentUntil() - Date.now());
-      }
-      return typeof origProLeft === "function" ? origProLeft.apply(this, arguments) : 0;
-    };
-
-    const origIsPro = window.isPro;
-    window.isPro = function () {
-      if (isStudentActive()) return true;
-      return typeof origIsPro === "function" ? origIsPro.apply(this, arguments) : false;
-    };
-
-    const origRefreshUI = window.refreshUI;
-    window.refreshUI = function () {
-      if (typeof origRefreshUI === "function") origRefreshUI.apply(this, arguments);
-      updateStudentBadgesAndTimer();
-    };
-
-    // اعتراض redeem() لتفعيل أكواد STU-XXXX-XXXX تلقائياً من نفس خانة الكود
     const origRedeem = window.redeem;
     window.redeem = async function (inputId) {
       const el = document.getElementById(inputId || "proCode");
@@ -251,7 +201,7 @@
     };
   }
 
-  /* ---------- 4. لوحة إدارة أكواد وحسابات الطلاب ---------- */
+  /* ---------- 3. لوحة إدارة أكواد وحسابات الطلاب ---------- */
   function renderStudentAdminCard() {
     if (!isAdminUser && sessionStorage.getItem("gd_role") !== "admin") return;
 
@@ -263,7 +213,7 @@
       card = document.createElement("div");
       card.id = "gdStudentAdminCard";
       card.className = "card";
-      const anchor = document.getElementById("gdCourseCodeGenCard") || adminPanel.firstElementChild;
+      const anchor = document.getElementById("gdMasterResetBox") || document.getElementById("gdCourseCodeGenCard") || adminPanel.firstElementChild;
       if (anchor && anchor.parentNode) {
         anchor.insertAdjacentElement("afterend", card);
       } else {
@@ -271,10 +221,10 @@
       }
     }
 
-    const codesHtml = studentCodesList.slice(0, 20).map(item => {
+    const codesHtml = studentCodesList.slice(0, 30).map(item => {
       const status = item.used
         ? `<span style="color:#f87171;font-weight:800;">مُستخدم (${escapeHTML(item.usedByEmail || "طالب")})</span>`
-        : `<span style="color:#4ade80;font-weight:800;">متاح (${item.days} يوم)</span>`;
+        : `<span style="color:#4ade80;font-weight:800;">متاح (${escapeHTML(item.days)} يوم)</span>`;
 
       return `
         <div class="gd-stu-item">
@@ -311,7 +261,7 @@
     card.innerHTML = `
       <h3 style="color:#38bdf8;margin-top:0;">إدارة باقة الطلاب (STUDENT) وأكواد التفعيل</h3>
       <p class="mt" style="margin-bottom:8px;">
-        أصدر كوداً طلابياً يبدأ بـ <b class="c">STU-</b>. عند تفعيله يظهر للمستخدم في الأعلى شارة <b style="color:#38bdf8;">STUDENT</b> وتُفتح له أدوات المنصة طوال مدة الكود.
+        أصدر كوداً طلابياً يبدأ بـ <b class="c">STU-</b>. عند تفعيله يظهر للمستخدم في الأعلى شارة <b style="color:#38bdf8;">STUDENT</b> وتُفتح له كل أدوات PRO طوال مدة الكود بدون عداد.
       </p>
 
       <div class="gd-stu-grid">
@@ -365,7 +315,7 @@
     `;
   }
 
-  /* ---------- 5. عمليات الأكواد والحسابات (Firestore) ---------- */
+  /* ---------- 4. عمليات الأكواد والحسابات (Firestore) ---------- */
   window.GDStudentActions = {
     async createCode() {
       const db = getDb();
@@ -433,12 +383,13 @@
         const days = Number(data.days || 30);
         const baseTime = Math.max(Date.now(), studentUntilMs);
         const newUntil = baseTime + days * DAY_MS;
+        const nowMs = Date.now();
 
         await ref.set({
           used: true,
           usedBy: user.uid,
           usedByEmail: user.email || "",
-          usedAt: Date.now()
+          usedAt: nowMs
         }, { merge: true });
 
         await db.collection("users").doc(user.uid).set({
@@ -451,14 +402,18 @@
           studentUntil: newUntil,
           pro_until: newUntil,
           proUntil: newUntil,
-          updatedAt: Date.now()
+          resetEpoch: window.GD_RESET_EPOCH_MS || nowMs,
+          reActivatedAt: nowMs,
+          studentActivatedAt: nowMs,
+          updatedAt: nowMs
         }, { merge: true });
 
         studentUntilMs = newUntil;
         saveLocalStudentCache(user.email, newUntil);
+        sessionStorage.setItem("gd_plan", "pro");
         if (inputEl) inputEl.value = "";
 
-        updateStudentBadgesAndTimer();
+        triggerCoreBadgeSync();
         if (typeof window.refreshUI === "function") window.refreshUI();
         document.getElementById("proM")?.remove();
         notify(`تم تفعيل حساب STUDENT بنجاح لمدة ${days} يوم`, "success");
@@ -504,12 +459,11 @@
     }
   };
 
-  /* ---------- 6. المزامنة مع Firebase عند الدخول ---------- */
+  /* ---------- 5. المزامنة مع Firebase عند الدخول ---------- */
   function attachFirestoreListeners(user) {
     const db = getDb();
     if (!db || !user) return;
 
-    // قراءة حالة الطالب للمستخدم الحالي
     db.collection("users").doc(user.uid).onSnapshot(snap => {
       if (!snap.exists) return;
       const d = snap.data() || {};
@@ -523,10 +477,9 @@
         studentUntilMs = 0;
         saveLocalStudentCache(user.email, 0);
       }
-      updateStudentBadgesAndTimer();
+      triggerCoreBadgeSync();
     }, () => {});
 
-    // مستمعات لوحة الإدارة فقط
     if (isAdminUser) {
       db.collection("geodev_student_codes")
         .orderBy("createdAt", "desc")
@@ -548,8 +501,8 @@
 
   function init() {
     injectStyles();
-    hookPlanFunctions();
-    setInterval(updateStudentBadgesAndTimer, 1000);
+    hookRedeemOnly();
+    setTimeout(hookRedeemOnly, 1500);
 
     const checkFb = setInterval(() => {
       if (window.firebase && firebase.apps && firebase.apps.length) {
@@ -564,11 +517,11 @@
           } else {
             studentUntilMs = 0;
           }
-          updateStudentBadgesAndTimer();
+          triggerCoreBadgeSync();
         });
       }
     }, 400);
-   // setTimeout(() => clearInterval(checkFb), 12000);
+    setTimeout(() => clearInterval(checkFb), 12000);
   }
 
   if (document.readyState === "loading") {
