@@ -293,36 +293,38 @@
 
 
   // تحديث الشارات العلوية والعداد الزمني (خفيف جداً بدون MutationObserver)
-  function syncUnifiedBadges() {
-         if (!window.showPro?._gdWrapped || window.proLeft.toString().indexOf("getGDAccountState") === -1) {
-      bindUnifiedGlobals();
-    }
-
+    function syncUnifiedBadges() {
     const st = window.getGDAccountState(getActiveSnapshot());
     const cdText = st.plan === "ADMIN" ? "∞" : (st.remainingMs > 0 ? formatCountdown(st.remainingMs) : "0");
+    const targetCls = "plan-b " + st.badgeClass;
 
     ["planBadge", "dPlan", "pfPlan"].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.textContent = st.label;
-      el.className = "plan-b " + st.badgeClass;
+      if (el.textContent !== st.label) el.textContent = st.label;
+      if (el.className !== targetCls) el.className = targetCls;
     });
 
     ["gdCd", "dCd", "pfCd"].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.textContent = cdText;
-      el.style.color = st.plan === "STUDENT" ? "#38bdf8" : st.canUsePro ? "" : "#ef4444";
-      if (st.canUsePro && st.plan !== "ADMIN") el.style.display = "";
+      if (el.textContent !== cdText) el.textContent = cdText;
+      const targetColor = st.plan === "STUDENT" ? "#38bdf8" : st.canUsePro ? "" : "#ef4444";
+      if (el.style.color !== targetColor) el.style.color = targetColor;
+      if (st.canUsePro && st.plan !== "ADMIN" && el.style.display === "none") {
+        el.style.display = "";
+      }
     });
 
     const pfEnd = document.getElementById("pfEnd");
     if (pfEnd) {
-      if (st.plan === "ADMIN") pfEnd.textContent = "حساب الإدارة الرئيسي (صلاحية كاملة)";
-      else if (st.plan === "PRO") pfEnd.textContent = "اشتراك PRO فعّال حتى: " + new Date(st.until).toLocaleString("ar-EG");
-      else if (st.plan === "STUDENT") pfEnd.textContent = "اشتراك STUDENT فعّال (بكل أدوات PRO) حتى: " + new Date(st.until).toLocaleString("ar-EG");
-      else if (st.plan === "TRIAL") pfEnd.textContent = "تجربة مجانية (7 أيام بكل أدوات PRO) تنتهي في: " + new Date(st.until).toLocaleString("ar-EG");
-      else pfEnd.textContent = "انتهت فترة الاشتراك — يرجى تجديد الباقة أو إدخال كود تفعيل.";
+      let msg = "";
+      if (st.plan === "ADMIN") msg = "حساب الإدارة الرئيسي (صلاحية كاملة)";
+      else if (st.plan === "PRO") msg = "اشتراك PRO فعّال حتى: " + new Date(st.until).toLocaleString("ar-EG");
+      else if (st.plan === "STUDENT") msg = "اشتراك STUDENT فعّال (بكل أدوات PRO) حتى: " + new Date(st.until).toLocaleString("ar-EG");
+      else if (st.plan === "TRIAL") msg = "تجربة مجانية (7 أيام بكل أدوات PRO) تنتهي في: " + new Date(st.until).toLocaleString("ar-EG");
+      else msg = "انتهت فترة الاشتراك — يرجى تجديد الباقة أو إدخال كود تفعيل.";
+      if (pfEnd.textContent !== msg) pfEnd.textContent = msg;
     }
   }
 
