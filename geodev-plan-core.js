@@ -1,9 +1,10 @@
 /* ============================================================================
-   GeoDev Master Subscription, 7-Day Trial & Clean Reset Core (V2.1)
+   GeoDev Master Subscription, 7-Day Trial & Clean Reset Core (V2.2)
    - مصدر الحقيقة الوحيد لحالة الحساب: ADMIN / PRO / STUDENT / TRIAL (7 أيام) / FREE
    - يصفر جميع الحسابات القديمة المسجلة قبل 29 ديسمبر 2026 (حتى PRO القديم)
    - يمنح الحسابات الجديدة فقط من 29 ديسمبر 2026 فترة تجربة 7 أيام بكل أدوات PRO
-   - يضمن عمل باقة STUDENT (أكواد STU-) بالكامل: فتح كل أدوات PRO + شارة وعداد فوق
+   - يضمن عمل باقة STUDENT (أكواد STU-) بفتح كل أدوات PRO + شارة STUDENT بدون عداد
+   - يمنع الرعشة: مؤقت واحد فقط + تحديث DOM فقط عند تغيّر القيمة الفعلية
    - يضيف زر «تصفير جميع الحسابات القديمة» داخل لوحة الأدمن لتصفير Firestore فعلياً
    ============================================================================ */
 (function () {
@@ -14,7 +15,7 @@
   const ADMIN_EMAIL = "eng.ahmedsamir.gis@gmail.com";
   const DAY_MS = 24 * 60 * 60 * 1000;
   const TRIAL_DAYS = 7;
-  const TRIAL_MS = TRIAL_DAYS * DAY_MS; // 7 أيام كاملة
+  const TRIAL_MS = TRIAL_DAYS * DAY_MS;
 
   // نقطة التصفير وبداية التجربة الجديدة: 29 ديسمبر 2026 الساعة 00:00 بتوقيت مصر
   const RESET_EPOCH_MS = new Date("2026-12-29T00:00:00+02:00").getTime();
@@ -57,25 +58,21 @@
     const st = document.createElement("style");
     st.id = "gdPlanCoreBadgeStyles";
     st.textContent = `
-    #planBadge, #dPlan, #pfPlan {
-  white-space: nowrap;
-  display: inline-block;
-  min-width: 72px;
-  text-align: center;
-}
-#gdCd, #dCd, #pfCd {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  display: inline-block;
-  min-width: 68px;
-  text-align: center;
-}
-
       .plan-b.student {
         background: linear-gradient(135deg, #0284c7, #2563eb) !important;
         color: #ffffff !important;
         border: 1px solid #38bdf8 !important;
         box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
+      }
+      #planBadge, #dPlan, #pfPlan {
+        white-space: nowrap;
+        display: inline-block;
+        min-width: 72px;
+        text-align: center;
+      }
+      #gdCd, #dCd, #pfCd {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
     `;
     document.head.appendChild(st);
@@ -136,7 +133,7 @@
     const isReActivatedAfterReset =
       Number(d.resetEpoch || 0) >= RESET_EPOCH_MS || grantedAfterReset >= RESET_EPOCH_MS;
 
-    // 2) باقة STUDENT — تفتح كل أدوات PRO ويظهر لها شارة وعداد فوق طوال مدة الكود
+    // 2) باقة STUDENT — تفتح كل أدوات PRO طوال مدة الكود
     const stuFnUntil = typeof window.getGDStudentUntil === "function" ? Number(window.getGDStudentUntil() || 0) : 0;
     let stuCacheUntil = 0;
     try {
@@ -234,33 +231,31 @@
     };
   }
 
-  // توحيد الدوال العامة للمنصة (مع تغليف window.me لضمان فتح أدوات PRO القديمة لـ STUDENT)
   // توحيد الدوال العامة: STUDENT يعامل كـ PRO في كل الفحوصات، والاسم الظاهر فقط STUDENT
   function bindUnifiedGlobals() {
     window.GD_RESET_EPOCH_MS = RESET_EPOCH_MS;
     window.GD_TRIAL_DAYS = TRIAL_DAYS;
 
-    const proLeftFn = function () {
+    window.proLeft = function () {
       const st = window.getGDAccountState(getActiveSnapshot());
       return st.canUsePro ? st.remainingMs : 0;
     };
-    const isProFn = function () {
+
+    window.isPro = function () {
       return window.getGDAccountState(getActiveSnapshot()).canUsePro;
     };
 
-    window.proLeft = proLeftFn;
-    window.isPro = isProFn;
     window.isGDStudentActive = function () {
       return window.getGDAccountState(getActiveSnapshot()).plan === "STUDENT";
     };
 
-    // 1) منع ظهور نافذة القفل (showPro) نهائياً لحساب STUDENT أو PRO أو TRIAL الساري
+    // منع ظهور نافذة القفل (showPro) نهائياً لحساب STUDENT أو PRO أو TRIAL الساري
     if (typeof window.showPro === "function" && !window.showPro._gdWrapped) {
       const origShowPro = window.showPro;
       const wrappedShowPro = function (mode) {
         const st = window.getGDAccountState(getActiveSnapshot());
         if (st.canUsePro && (mode === "lock" || !mode)) {
-          return; // الحساب مفعّل (PRO أو STUDENT أو TRIAL) — لا تقفله
+          return;
         }
         return origShowPro.apply(this, arguments);
       };
@@ -268,7 +263,7 @@
       window.showPro = wrappedShowPro;
     }
 
-    // 2) تغليف window.me() ليعيد STUDENT بنفس خصائص PRO بالضبط
+    // تغليف window.me() ليعيد STUDENT بنفس خصائص PRO بالضبط
     const origMe = typeof window.me === "function" ? window.me : null;
     if (origMe && !origMe._gdPlanCoreWrapped) {
       const wrappedMe = function () {
@@ -296,7 +291,6 @@
       window.me = wrappedMe;
     }
 
-    // 3) مزامنة sessionStorage لمن يقرأها مباشرة
     try {
       const st = window.getGDAccountState(getActiveSnapshot());
       if (st.plan === "STUDENT") {
@@ -305,9 +299,12 @@
     } catch (_) {}
   }
 
+  // تحديث الشارات العلوية وإخفاء العداد عند STUDENT (بدون رعشة)
+  function syncUnifiedBadges() {
+    if (!window.showPro?._gdWrapped || String(window.proLeft).indexOf("getGDAccountState") === -1) {
+      bindUnifiedGlobals();
+    }
 
-  // تحديث الشارات العلوية والعداد الزمني (خفيف جداً بدون MutationObserver)
-    function syncUnifiedBadges() {
     const st = window.getGDAccountState(getActiveSnapshot());
     const cdText = st.plan === "ADMIN" ? "∞" : (st.remainingMs > 0 ? formatCountdown(st.remainingMs) : "0");
     const targetCls = "plan-b " + st.badgeClass;
@@ -322,8 +319,13 @@
     ["gdCd", "dCd", "pfCd"].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
+      if (st.plan === "STUDENT") {
+        if (el.style.display !== "none") el.style.display = "none";
+        if (el.textContent !== "") el.textContent = "";
+        return;
+      }
       if (el.textContent !== cdText) el.textContent = cdText;
-      const targetColor = st.plan === "STUDENT" ? "#38bdf8" : st.canUsePro ? "" : "#ef4444";
+      const targetColor = st.canUsePro ? "" : "#ef4444";
       if (el.style.color !== targetColor) el.style.color = targetColor;
       if (st.canUsePro && st.plan !== "ADMIN" && el.style.display === "none") {
         el.style.display = "";
@@ -342,7 +344,7 @@
     }
   }
 
-  // رسالة لطيفة مرة واحدة في الجلسة للحسابات المنتهية بعد التصفير
+  // رسالة واحدة في الجلسة للحسابات المنتهية بعد التصفير
   function showExpiredNoticeIfNeeded() {
     if (resetNoticeShown || !currentUser) return;
     const st = window.getGDAccountState(getActiveSnapshot());
@@ -478,13 +480,16 @@
     }, () => {});
   }
 
+  window.GDSyncUnifiedBadges = syncUnifiedBadges;
+
   function init() {
     clearLegacyLocalCaches();
     injectBadgeStyles();
     bindUnifiedGlobals();
     syncUnifiedBadges();
- if (window._gdCoreBadgeTimer) clearInterval(window._gdCoreBadgeTimer);
-window._gdCoreBadgeTimer = setInterval(syncUnifiedBadges, 2000);
+
+    if (window._gdCoreBadgeTimer) clearInterval(window._gdCoreBadgeTimer);
+    window._gdCoreBadgeTimer = setInterval(syncUnifiedBadges, 2000);
 
     setTimeout(bindUnifiedGlobals, 1800);
     setTimeout(bindUnifiedGlobals, 3500);
