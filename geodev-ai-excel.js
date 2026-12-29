@@ -3095,7 +3095,6 @@ opacity: 0.82;
       }
     }
   }
-
   function mountAIExcelStudio() {
     const oldGuestBanner = document.getElementById("gdGuestWelcomeBanner");
     if (oldGuestBanner) oldGuestBanner.remove();
@@ -3104,6 +3103,8 @@ opacity: 0.82;
     if (!logged) {
       const guestStudio = document.getElementById("gdAiExcelStudio");
       if (guestStudio) guestStudio.remove();
+      const featCard = document.getElementById("gdExcelFeaturedDashCard");
+      if (featCard) featCard.remove();
       return;
     }
 
@@ -3124,10 +3125,10 @@ opacity: 0.82;
       modalBody.appendChild(container);
       renderExcelTable();
       bindCanvasInteractions();
-    
+      setTimeout(drawCadPreview, 80);
+    }
   }
 
-      }
       return;
     }
 
