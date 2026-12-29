@@ -568,7 +568,7 @@
         });
       }
     }, 400);
-    setTimeout(() => clearInterval(checkFb), 12000);
+   // setTimeout(() => clearInterval(checkFb), 12000);
   }
 
   if (document.readyState === "loading") {
