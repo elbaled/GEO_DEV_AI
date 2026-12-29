@@ -2170,7 +2170,6 @@ const _al=adminLoad;adminLoad=function(){_al();listCodes()};
 
 </script>
 
-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -2189,28 +2188,25 @@ const _al=adminLoad;adminLoad=function(){_al();listCodes()};
 <script src="geo-ai-brain.js"></script>
 <script src="geo-admin-cms.js"></script>
 
-<!-- 2. منظومة الأكاديمية بالترتيب الصحيح (القاعدة -> المحتوى -> المحرك -> الواجهة -> الإضافات) -->
+<!-- 2. نظام الاشتراكات الموحد (7 أيام تجربة + تصفير القديم + STUDENT) -->
+<script src="geodev-plan-core.js?v=3"></script>
+<script src="geodev-student-plan.js?v=3"></script>
+
+<!-- 3. منظومة الأكاديمية وأدوات المساحة والإكسيل -->
 <script src="geo-academy.js"></script>
 <script src="geo-academy-content.js"></script>
 <script src="geo-academy-engines.js"></script>
 <script src="geo-academy-ui.js?v=20"></script>
-  <script src="geodev-code-studio.js?v=1"></script>
+<script src="geodev-code-studio.js?v=1"></script>
 <script src="geodev-cert-verify.js?v=1"></script>
 <script src="geodev-pipe-calculator.js?v=3"></script>
-<script src="geodev-ai-excel.js?v=12"></script>
-  <script src="geodev-excel-volumes-takeoff.js?v=1"></script>
+<script src="geodev-ai-excel.js?v=14"></script>
+<script src="geodev-excel-volumes-takeoff.js?v=1"></script>
 <script src="geodev-excel-satellite-preview.js?v=1"></script>
-
-  <script src="geodev-android-webview-bridge.js?v=1"></script>
-
-  <script src="geodev-admin-tools-control.js?v=9"></script>
-
-<script src="geodev-guest-mode.js?v=1"></script>
-
 <script src="geo-academy-extras.js"></script>
 <script src="academy-ai-proplus.js"></script>
 
-<!-- 3. الأدوات الهندسية والمظهر -->
+<!-- 4. الأدوات الهندسية والمظهر -->
 <script src="geo-survey-suite.js"></script>
 <script src="geo-formal-icons.js"></script>
 <script src="geo-performance-control.js"></script>
@@ -2233,19 +2229,15 @@ const _al=adminLoad;adminLoad=function(){_al();listCodes()};
 <script src="floating-banners-queue.js?v=2"></script>
 <script src="geodev-floating-controls.js?v=3"></script>
 
-<!-- 4. نظام الـ 3 أيام التجريبية + تصنيف حسابات الأدمن + استطلاع الأوتوكاد -->
-<script src="trial-3days-guard.js?v=3"></script>
-<script src="admin-dashboard-segmentation.js?v=6"></script>
+<!-- 5. الإدارة، التحكم في الأدوات، الحفظ، والأوفلاين -->
+<script src="geodev-android-webview-bridge.js?v=5"></script>
+<script src="geodev-admin-tools-control.js?v=14"></script>
+<script src="admin-dashboard-segmentation.js?v=7"></script>
 <script src="autocad-poll-modal.js?v=3"></script>
-
-<script src="geodev-student-plan.js?v=1"></script>
-
-  <script src="geodev-maintenance-mode.js?v=1"></script>
-
+<script src="geodev-maintenance-mode.js?v=1"></script>
 <script src="geodev-offline-mode.js?v=1"></script>
 
-
-  <script>
+<script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js')
@@ -2254,6 +2246,10 @@ const _al=adminLoad;adminLoad=function(){_al();listCodes()};
     });
   }
 </script>
+
+
+
+
 <style id="gd-v3">
 nav button[data-t="admin"]{display:none}
 body.gd-admin nav button[data-t="admin"]{display:flex}
