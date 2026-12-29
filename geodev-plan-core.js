@@ -221,23 +221,40 @@
   }
 
   // توحيد الدوال العامة للمنصة (مع تغليف window.me لضمان فتح أدوات PRO القديمة لـ STUDENT)
+  // توحيد الدوال العامة: STUDENT يعامل كـ PRO في كل الفحوصات، والاسم الظاهر فقط STUDENT
   function bindUnifiedGlobals() {
     window.GD_RESET_EPOCH_MS = RESET_EPOCH_MS;
     window.GD_TRIAL_DAYS = TRIAL_DAYS;
 
-    window.proLeft = function () {
+    const proLeftFn = function () {
       const st = window.getGDAccountState(getActiveSnapshot());
       return st.canUsePro ? st.remainingMs : 0;
     };
-
-    window.isPro = function () {
+    const isProFn = function () {
       return window.getGDAccountState(getActiveSnapshot()).canUsePro;
     };
 
+    window.proLeft = proLeftFn;
+    window.isPro = isProFn;
     window.isGDStudentActive = function () {
       return window.getGDAccountState(getActiveSnapshot()).plan === "STUDENT";
     };
 
+    // 1) منع ظهور نافذة القفل (showPro) نهائياً لحساب STUDENT أو PRO أو TRIAL الساري
+    if (typeof window.showPro === "function" && !window.showPro._gdWrapped) {
+      const origShowPro = window.showPro;
+      const wrappedShowPro = function (mode) {
+        const st = window.getGDAccountState(getActiveSnapshot());
+        if (st.canUsePro && (mode === "lock" || !mode)) {
+          return; // الحساب مفعّل (PRO أو STUDENT أو TRIAL) — لا تقفله
+        }
+        return origShowPro.apply(this, arguments);
+      };
+      wrappedShowPro._gdWrapped = true;
+      window.showPro = wrappedShowPro;
+    }
+
+    // 2) تغليف window.me() ليعيد STUDENT بنفس خصائص PRO بالضبط
     const origMe = typeof window.me === "function" ? window.me : null;
     if (origMe && !origMe._gdPlanCoreWrapped) {
       const wrappedMe = function () {
@@ -247,10 +264,16 @@
         if (st.plan === "STUDENT" && st.until > Date.now()) {
           return {
             ...res,
+            plan: "pro",
+            tier: "pro",
             isStudent: true,
             isPro: true,
-            proUntil: Math.max(Number(res.proUntil || 0), st.until),
-            studentUntil: st.until
+            pro: true,
+            proUntil: st.until,
+            pro_until: st.until,
+            expiresAt: st.until,
+            studentUntil: st.until,
+            student_until: st.until
           };
         }
         return res;
@@ -258,10 +281,23 @@
       wrappedMe._gdPlanCoreWrapped = true;
       window.me = wrappedMe;
     }
+
+    // 3) مزامنة sessionStorage لمن يقرأها مباشرة
+    try {
+      const st = window.getGDAccountState(getActiveSnapshot());
+      if (st.plan === "STUDENT") {
+        sessionStorage.setItem("gd_plan", "pro");
+      }
+    } catch (_) {}
   }
+
 
   // تحديث الشارات العلوية والعداد الزمني (خفيف جداً بدون MutationObserver)
   function syncUnifiedBadges() {
+         if (!window.showPro?._gdWrapped || window.proLeft.toString().indexOf("getGDAccountState") === -1) {
+      bindUnifiedGlobals();
+    }
+
     const st = window.getGDAccountState(getActiveSnapshot());
     const cdText = st.plan === "ADMIN" ? "∞" : (st.remainingMs > 0 ? formatCountdown(st.remainingMs) : "0");
 
