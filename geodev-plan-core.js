@@ -57,6 +57,20 @@
     const st = document.createElement("style");
     st.id = "gdPlanCoreBadgeStyles";
     st.textContent = `
+    #planBadge, #dPlan, #pfPlan {
+  white-space: nowrap;
+  display: inline-block;
+  min-width: 72px;
+  text-align: center;
+}
+#gdCd, #dCd, #pfCd {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  min-width: 68px;
+  text-align: center;
+}
+
       .plan-b.student {
         background: linear-gradient(135deg, #0284c7, #2563eb) !important;
         color: #ffffff !important;
@@ -469,7 +483,9 @@
     injectBadgeStyles();
     bindUnifiedGlobals();
     syncUnifiedBadges();
-    setInterval(syncUnifiedBadges, 1000);
+ if (window._gdCoreBadgeTimer) clearInterval(window._gdCoreBadgeTimer);
+window._gdCoreBadgeTimer = setInterval(syncUnifiedBadges, 2000);
+
     setTimeout(bindUnifiedGlobals, 1800);
     setTimeout(bindUnifiedGlobals, 3500);
 
