@@ -3095,40 +3095,32 @@ opacity: 0.82;
       }
     }
   }
+
   function mountAIExcelStudio() {
-    const oldGuestBanner = document.getElementById("gdGuestWelcomeBanner");
-    if (oldGuestBanner) oldGuestBanner.remove();
-
     const logged = checkAuthState();
-    if (!logged) {
-      const guestStudio = document.getElementById("gdAiExcelStudio");
-      if (guestStudio) guestStudio.remove();
-      const featCard = document.getElementById("gdExcelFeaturedDashCard");
-      if (featCard) featCard.remove();
-      return;
-    }
 
-    ensureExcelFeaturedCardAndModal();
-    const modalBody = document.getElementById("gdAiExcelModalBody");
-    if (!modalBody) return;
+    const oldGuestBanner = document.getElementById("gdGuestWelcomeBanner");
+    if (logged && oldGuestBanner) oldGuestBanner.remove();
 
-    let container = document.getElementById("gdAiExcelStudio");
-    if (!container) {
-      container = document.createElement("div");
-      container.id = "gdAiExcelStudio";
-      container.dataset.theme = currentTheme;
-      container.style.margin = "0 auto";
-    }
-    if (container.parentElement !== modalBody) {
-      container.innerHTML = renderStudioHTML();
-      modalBody.innerHTML = "";
-      modalBody.appendChild(container);
-      renderExcelTable();
-      bindCanvasInteractions();
-      setTimeout(drawCadPreview, 80);
-    }
-  }
+    if (logged) {
+      ensureExcelFeaturedCardAndModal();
+      const modalBody = document.getElementById("gdAiExcelModalBody");
+      if (!modalBody) return;
 
+      let container = document.getElementById("gdAiExcelStudio");
+      if (!container) {
+        container = document.createElement("div");
+        container.id = "gdAiExcelStudio";
+        container.dataset.theme = currentTheme;
+        container.style.margin = "0 auto";
+      }
+      if (container.parentElement !== modalBody) {
+        container.innerHTML = renderStudioHTML();
+        modalBody.innerHTML = "";
+        modalBody.appendChild(container);
+        renderExcelTable();
+        bindCanvasInteractions();
+      }
       return;
     }
 
