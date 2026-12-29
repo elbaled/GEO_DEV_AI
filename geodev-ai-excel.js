@@ -3097,29 +3097,36 @@ opacity: 0.82;
   }
 
   function mountAIExcelStudio() {
-    const logged = checkAuthState();
-
     const oldGuestBanner = document.getElementById("gdGuestWelcomeBanner");
-    if (logged && oldGuestBanner) oldGuestBanner.remove();
+    if (oldGuestBanner) oldGuestBanner.remove();
 
-    if (logged) {
-      ensureExcelFeaturedCardAndModal();
-      const modalBody = document.getElementById("gdAiExcelModalBody");
-      if (!modalBody) return;
+    const logged = checkAuthState();
+    if (!logged) {
+      const guestStudio = document.getElementById("gdAiExcelStudio");
+      if (guestStudio) guestStudio.remove();
+      return;
+    }
 
-      let container = document.getElementById("gdAiExcelStudio");
-      if (!container) {
-        container = document.createElement("div");
-        container.id = "gdAiExcelStudio";
-        container.dataset.theme = currentTheme;
-        container.style.margin = "0 auto";
-      }
-      if (container.parentElement !== modalBody) {
-        container.innerHTML = renderStudioHTML();
-        modalBody.innerHTML = "";
-        modalBody.appendChild(container);
-        renderExcelTable();
-        bindCanvasInteractions();
+    ensureExcelFeaturedCardAndModal();
+    const modalBody = document.getElementById("gdAiExcelModalBody");
+    if (!modalBody) return;
+
+    let container = document.getElementById("gdAiExcelStudio");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "gdAiExcelStudio";
+      container.dataset.theme = currentTheme;
+      container.style.margin = "0 auto";
+    }
+    if (container.parentElement !== modalBody) {
+      container.innerHTML = renderStudioHTML();
+      modalBody.innerHTML = "";
+      modalBody.appendChild(container);
+      renderExcelTable();
+      bindCanvasInteractions();
+    
+  }
+
       }
       return;
     }
