@@ -1,9 +1,9 @@
 /* ============================================================================
-   GeoDev Master Subscription, 7-Day Trial & Clean Reset Core (V2.0)
+   GeoDev Master Subscription, 7-Day Trial & Clean Reset Core (V2.1)
    - مصدر الحقيقة الوحيد لحالة الحساب: ADMIN / PRO / STUDENT / TRIAL (7 أيام) / FREE
    - يصفر جميع الحسابات القديمة المسجلة قبل 29 ديسمبر 2026 (حتى PRO القديم)
    - يمنح الحسابات الجديدة فقط من 29 ديسمبر 2026 فترة تجربة 7 أيام بكل أدوات PRO
-   - يبقي باقة STUDENT (أكواد STU-) تعمل بالكامل وتفتح جميع أدوات PRO
+   - يضمن عمل باقة STUDENT (أكواد STU-) بالكامل: فتح كل أدوات PRO + شارة وعداد فوق
    - يضيف زر «تصفير جميع الحسابات القديمة» داخل لوحة الأدمن لتصفير Firestore فعلياً
    ============================================================================ */
 (function () {
@@ -52,6 +52,21 @@
     return d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m ${s % 60}s` : `${m}m ${s % 60}s`;
   }
 
+  function injectBadgeStyles() {
+    if (document.getElementById("gdPlanCoreBadgeStyles")) return;
+    const st = document.createElement("style");
+    st.id = "gdPlanCoreBadgeStyles";
+    st.textContent = `
+      .plan-b.student {
+        background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+        color: #ffffff !important;
+        border: 1px solid #38bdf8 !important;
+        box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
   function saveLocalCache(email, stateObj) {
     try {
       if (!email) return;
@@ -63,7 +78,6 @@
 
   function clearLegacyLocalCaches() {
     try {
-      // مسح أي كاش تجارب قديم يسبب تداخل
       const marker = "gd_clean_reset_done_2026_12_29";
       if (localStorage.getItem(marker) === "1") return;
       localStorage.removeItem("gd_tools_trials_v2");
@@ -103,13 +117,39 @@
       };
     }
 
-    // تاريخ التفعيل أو التحديث الأخير الموثق بعد التصفير
+    const planStr = String(d.plan || d.tier || "").toLowerCase();
     const grantedAfterReset = parseMs(d.reActivatedAt || d.updatedAt || d.studentActivatedAt || d.proActivatedAt);
     const isReActivatedAfterReset =
       Number(d.resetEpoch || 0) >= RESET_EPOCH_MS || grantedAfterReset >= RESET_EPOCH_MS;
 
-    // 2) باقة PRO (يجب أن تكون مفعلة/مجددة بعد التصفير)
-    const planStr = String(d.plan || d.tier || "").toLowerCase();
+    // 2) باقة STUDENT — تفتح كل أدوات PRO ويظهر لها شارة وعداد فوق طوال مدة الكود
+    const stuFnUntil = typeof window.getGDStudentUntil === "function" ? Number(window.getGDStudentUntil() || 0) : 0;
+    let stuCacheUntil = 0;
+    try {
+      const sc = JSON.parse(localStorage.getItem(STUDENT_CACHE_KEY) || "{}");
+      stuCacheUntil = Number(sc[email] || 0);
+    } catch (_) {}
+
+    const stuUntil = Math.max(
+      parseMs(d.studentUntil || d.student_until),
+      planStr === "student" ? parseMs(d.proUntil || d.pro_until || d.expiresAt) : 0,
+      stuFnUntil,
+      stuCacheUntil
+    );
+
+    if ((d.isStudent === true || planStr === "student" || stuCacheUntil > now || stuFnUntil > now) && stuUntil > now) {
+      return {
+        plan: "STUDENT",
+        label: "STUDENT",
+        canUsePro: true,
+        until: stuUntil,
+        remainingMs: stuUntil - now,
+        badgeClass: "student",
+        reason: "student_active"
+      };
+    }
+
+    // 3) باقة PRO (يجب أن تكون مفعلة/مجددة بعد التصفير)
     const proUntil = parseMs(d.proUntil || d.pro_until || d.expiresAt);
     if (planStr !== "student" && isReActivatedAfterReset && proUntil > now) {
       return {
@@ -120,27 +160,6 @@
         remainingMs: proUntil - now,
         badgeClass: "pro",
         reason: "pro_active"
-      };
-    }
-
-    // 3) باقة STUDENT (يجب أن تكون مفعلة/مجددة بعد التصفير — وتفتح كل أدوات PRO)
-    const stuFnUntil = typeof window.getGDStudentUntil === "function" ? Number(window.getGDStudentUntil() || 0) : 0;
-    let stuCacheUntil = 0;
-    try {
-      const sc = JSON.parse(localStorage.getItem(STUDENT_CACHE_KEY) || "{}");
-      stuCacheUntil = Number(sc[email] || 0);
-    } catch (_) {}
-
-    const stuUntil = Math.max(parseMs(d.studentUntil || d.student_until), stuFnUntil, stuCacheUntil);
-    if ((d.isStudent === true || planStr === "student" || stuFnUntil > now) && isReActivatedAfterReset && stuUntil > now) {
-      return {
-        plan: "STUDENT",
-        label: "STUDENT",
-        canUsePro: true,
-        until: stuUntil,
-        remainingMs: stuUntil - now,
-        badgeClass: "student",
-        reason: "student_active"
       };
     }
 
@@ -201,7 +220,7 @@
     };
   }
 
-  // توحيد الدوال العامة للمنصة
+  // توحيد الدوال العامة للمنصة (مع تغليف window.me لضمان فتح أدوات PRO القديمة لـ STUDENT)
   function bindUnifiedGlobals() {
     window.GD_RESET_EPOCH_MS = RESET_EPOCH_MS;
     window.GD_TRIAL_DAYS = TRIAL_DAYS;
@@ -218,6 +237,27 @@
     window.isGDStudentActive = function () {
       return window.getGDAccountState(getActiveSnapshot()).plan === "STUDENT";
     };
+
+    const origMe = typeof window.me === "function" ? window.me : null;
+    if (origMe && !origMe._gdPlanCoreWrapped) {
+      const wrappedMe = function () {
+        const res = origMe.apply(this, arguments);
+        if (!res) return res;
+        const st = window.getGDAccountState(currentUserDoc || res);
+        if (st.plan === "STUDENT" && st.until > Date.now()) {
+          return {
+            ...res,
+            isStudent: true,
+            isPro: true,
+            proUntil: Math.max(Number(res.proUntil || 0), st.until),
+            studentUntil: st.until
+          };
+        }
+        return res;
+      };
+      wrappedMe._gdPlanCoreWrapped = true;
+      window.me = wrappedMe;
+    }
   }
 
   // تحديث الشارات العلوية والعداد الزمني (خفيف جداً بدون MutationObserver)
@@ -237,13 +277,14 @@
       if (!el) return;
       el.textContent = cdText;
       el.style.color = st.plan === "STUDENT" ? "#38bdf8" : st.canUsePro ? "" : "#ef4444";
+      if (st.canUsePro && st.plan !== "ADMIN") el.style.display = "";
     });
 
     const pfEnd = document.getElementById("pfEnd");
     if (pfEnd) {
       if (st.plan === "ADMIN") pfEnd.textContent = "حساب الإدارة الرئيسي (صلاحية كاملة)";
       else if (st.plan === "PRO") pfEnd.textContent = "اشتراك PRO فعّال حتى: " + new Date(st.until).toLocaleString("ar-EG");
-      else if (st.plan === "STUDENT") pfEnd.textContent = "اشتراك STUDENT فعّال حتى: " + new Date(st.until).toLocaleString("ar-EG");
+      else if (st.plan === "STUDENT") pfEnd.textContent = "اشتراك STUDENT فعّال (بكل أدوات PRO) حتى: " + new Date(st.until).toLocaleString("ar-EG");
       else if (st.plan === "TRIAL") pfEnd.textContent = "تجربة مجانية (7 أيام بكل أدوات PRO) تنتهي في: " + new Date(st.until).toLocaleString("ar-EG");
       else pfEnd.textContent = "انتهت فترة الاشتراك — يرجى تجديد الباقة أو إدخال كود تفعيل.";
     }
@@ -321,7 +362,6 @@
             skipped++;
             continue;
           }
-          // لا نلمس الحسابات التي سجّلت بدايةً من 29 ديسمبر 2026 أو جُدّدت بعده
           const created = parseMs(data.created || data.createdAt || data.registeredAt);
           if (created >= RESET_EPOCH_MS || Number(data.resetEpoch || 0) >= RESET_EPOCH_MS) {
             skipped++;
@@ -357,7 +397,6 @@
         }
         if (ops > 0) await batch.commit();
 
-        // مسح كاش الطالب القديم محلياً للأجهزة الحالية
         localStorage.removeItem(STUDENT_CACHE_KEY);
         statusEl.style.color = "#22c55e";
         statusEl.textContent = `تم تصفير ${updated} حساب قديم بنجاح (وتخطي ${skipped} حساب جديد/أدمن).`;
@@ -389,9 +428,12 @@
 
   function init() {
     clearLegacyLocalCaches();
+    injectBadgeStyles();
     bindUnifiedGlobals();
     syncUnifiedBadges();
     setInterval(syncUnifiedBadges, 1000);
+    setTimeout(bindUnifiedGlobals, 1800);
+    setTimeout(bindUnifiedGlobals, 3500);
 
     const checkFb = setInterval(() => {
       if (window.firebase && firebase.apps && firebase.apps.length) {
